@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->prefix('auth')->group(function () {
 
     Route::post('register', [RegisteredUserController::class, 'register']);
+    Route::post('frontend/register', [RegisteredUserController::class, 'registerFrontend']);
+    Route::post('frontend/verify-email', [OtpVerificationController::class, 'verifyFrontend']);
+    Route::post('frontend/resend-code', [RegisteredUserController::class, 'resendFrontendCode']);
 
     // ✅ FIXED (only one login)
     Route::post('login', [AuthenticatedSessionController::class, 'apiLogin']);

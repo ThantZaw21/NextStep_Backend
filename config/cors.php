@@ -17,10 +17,13 @@ return [
     // Allow local frontend and application origins.
     'allowed_origins' => [
         'http://localhost:5173',
+        'http://127.0.0.1:5173',
         'http://localhost:8080',
     ],
 
-    'allowed_origins_patterns' => [],
+    'allowed_origins_patterns' => [
+        '#^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$#',
+    ],
 
     // Allow all headers
     'allowed_headers' => ['*'],

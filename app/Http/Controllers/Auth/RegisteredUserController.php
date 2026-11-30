@@ -56,6 +56,50 @@ class RegisteredUserController extends Controller
             ->with('status', 'We sent a verification code to your email.');
     }
 
+    /** Start a React client registration and return JSON instead of redirecting. */
+    public function registerFrontend(Request $request): JsonResponse
+    {
+        $validated = validator($request->all(), [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ])->validate();
+
+        if ($request->filled('recaptcha_token')
+            && ! ReCaptcha::verify($request->input('recaptcha_token'), 'register')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Security verification failed',
+            ], 422);
+        }
+
+        $email = strtolower(trim($validated['email']));
+        $this->registrationService->storeWebPendingRegistration([
+            ...$validated,
+            'email' => $email,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'A verification code was sent to your email.',
+            'email' => $email,
+        ], 201);
+    }
+
+    public function resendFrontendCode(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['email' => ['required', 'email']]);
+
+        if (! $this->registrationService->resendWebCode($validated['email'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot resend a verification code now. Try again later.',
+            ], 429);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Verification code resent.']);
+    }
+
     /**
      * ✅ Register user (API)
      */

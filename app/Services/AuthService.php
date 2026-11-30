@@ -47,6 +47,14 @@ class AuthService
             ], 401);
         }
 
+        if (! $user->hasVerifiedEmail()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please verify your email address before logging in.',
+                'errors' => ['email' => ['Please verify your email address before logging in.']],
+            ], 422);
+        }
+
         // 🔒 Optional 2FA
         if ($user->two_factor_enabled) {
             session(['2fa:user:id' => $user->id]);

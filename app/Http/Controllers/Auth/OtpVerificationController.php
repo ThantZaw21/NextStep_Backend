@@ -9,6 +9,33 @@ use Illuminate\Http\Request;
 
 class OtpVerificationController extends Controller
 {
+    public function verifyFrontend(Request $request, RegistrationService $service)
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'string', 'size:6'],
+        ]);
+
+        $user = $service->verifyWebCode($validated['email'], $validated['otp']);
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired verification code.',
+            ], 422);
+        }
+
+        $token = $user->createToken('React Frontend')->accessToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Email verified successfully.',
+            'user' => $user,
+            'token' => $token,
+            'role' => $user->getRoleNames()->first(),
+        ]);
+    }
+
     public function verify(Request $request, RegistrationService $service)
     {
         $request->validate([

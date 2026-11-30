@@ -2,6 +2,20 @@
 name: based_code
 
 services:
+  frontend:
+    container_name: based_code-frontend
+    build:
+      context: ../../react-frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: "http://localhost:${APP_HTTP_PORT:?APP_HTTP_PORT must be set in project-root .env}/api"
+    ports:
+      - "${FRONTEND_HTTP_PORT:-5173}:80"
+    depends_on:
+      - nginx
+    networks:
+      - laravel
+
   app: &laravel-app
     container_name: based_code-app
     build:
