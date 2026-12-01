@@ -49,10 +49,3 @@ RUN chown -R www-data:www-data public/build
 EXPOSE 9000
 
 CMD ["php-fpm"]
-
-FROM nginx:stable-alpine AS web
-
-COPY --from=app /var/www/html/backend/public /var/www/html/backend/public
-COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80

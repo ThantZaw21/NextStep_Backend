@@ -13,7 +13,6 @@ return new class extends Migration
             $table->foreignId('master_data_category_id')
                 ->constrained('master_data_categories')
                 ->restrictOnDelete();
-
             $table->string('key', 100);
             $table->string('value', 255);
             $table->string('label', 255)->nullable();
@@ -21,15 +20,8 @@ return new class extends Migration
             $table->unsignedInteger('sort_order')->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
-
-            $table->unique(
-                ['master_data_category_id', 'key'],
-                'mdi_category_key_unique'
-            );
-            $table->index(
-                ['master_data_category_id', 'is_active', 'sort_order'],
-                'mdi_category_active_sort_index'
-            );
+            $table->unique(['master_data_category_id', 'key'], 'mdi_category_key_unique');
+            $table->index(['master_data_category_id', 'is_active', 'sort_order'], 'mdi_category_active_sort_index');
         });
     }
 

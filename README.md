@@ -110,7 +110,6 @@ DOCKER_DB_CONNECTION=
 DOCKER_DB_HOST=
 DOCKER_DB_PORT=
 
-APP_HTTP_PORT=
 MYSQL_PUBLISHED_PORT=
 ```
 
@@ -133,7 +132,20 @@ Set-Location .\docker
 docker compose -p based_code up -d --build
 ```
 
-Docker Compose starts the application, web server, database, Redis, queue worker, and scheduler.
+Docker Compose starts the application, PHP-FPM, database, Redis, queue worker, and scheduler. Start the React development server separately from `react-frontend`:
+
+```powershell
+Set-Location ..\..\react-frontend
+docker compose up -d
+```
+
+Open the frontend at `http://localhost:5173` (or the configured `FRONTEND_HTTP_PORT`). Its Nginx container proxies frontend requests to Vite and Laravel requests (`/api`, `/auth`, `/sanctum`, `/oauth`) to PHP-FPM. It also publishes port `8080` by default to preserve the existing API and OAuth callback URLs. Vite serves source files from the mounted project directory and applies design edits with hot reload; no image rebuild is needed. The frontend Compose stack connects to the `based_code_laravel` network created by the backend stack. Set `VITE_API_BASE_URL` in the shell before starting Compose if needed; by default it uses `http://localhost:8080/api`.
+
+When switching from the previous Compose setup, stop and remove its old Nginx and frontend containers once to free ports 8080 and 5173:
+
+```powershell
+docker rm -f based_code-nginx based_code-frontend
+```
 
 ### Automatic Database Migrations and Seeding
 
@@ -166,7 +178,8 @@ Avoid using `docker compose down -v` unless you intentionally want to remove per
 | Service | Container |
 |---|---|
 | Application | `based_code-app` |
-| Nginx | `based_code-nginx` |
+| Frontend Nginx proxy | generated Compose container name (started from `react-frontend`) |
+| React development server | generated Compose container name (started from `react-frontend`) |
 | Queue Worker | `based_code-queue` |
 | Scheduler | `based_code-scheduler` |
 | MySQL | `based_code-mysql` |

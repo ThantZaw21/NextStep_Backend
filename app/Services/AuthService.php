@@ -70,14 +70,13 @@ class AuthService
         $token = $user->createToken('API Token')->accessToken;
 
         $role = $user->getRoleNames()->first();
-        $organization = $user->clientProfile?->organization;
 
         // ✅ RETURN USING AuthResource (same as verify-email)
         return new AuthResource(
             $user,
             $role,
             $token,
-            $organization
+            null
         );
     }
 

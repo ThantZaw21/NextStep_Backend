@@ -1,81 +1,125 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Email Verification</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Verification - NextStep</title>
 </head>
 
-<body style="margin:0; padding:0; background:#f5f5f5; font-family:Arial, sans-serif;">
+<body style="margin:0; padding:0; background-color:#F4F4F5; font-family:Arial, Helvetica, sans-serif;">
 
-    <!-- Outer Container -->
-    <table align="center" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 0; background:#f5f5f5;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0"
+        style="background-color:#F4F4F5; padding:40px 15px;">
         <tr>
             <td align="center">
 
-                <!-- Card -->
-                <table width="100%" max-width="600" cellpadding="0" cellspacing="0" style="background:#ffffff; border-radius:12px;">
+                <!-- Main Card -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                    style="max-width:560px; background-color:#FFFFFF; border-radius:12px; overflow:hidden;">
 
-                    <!-- Header Bar -->
+                    <!-- Header -->
                     <tr>
-                        <td bgcolor="#F59E42" style="padding:25px; text-align:center; border-top-left-radius:12px; border-top-right-radius:12px;">
-                            <h1 style="margin:0; color:#000000; font-size:26px; font-weight:bold; font-family:Arial, sans-serif;">
-                                {{ config('app.name') }} - Email Verification
+                        <td style="background-color:#18181B; padding:30px 35px; text-align:center;">
+
+                            <h1 style="margin:0; font-size:26px; font-weight:700; letter-spacing:-0.5px; color:#FFFFFF;">
+                                Next<span style="color:#F59E42;">Step</span>
                             </h1>
+
+                            <p style="margin:8px 0 0; font-size:13px; color:#A1A1AA; letter-spacing:1px;">
+                                YOUR CAREER JOURNEY STARTS HERE
+                            </p>
+
                         </td>
                     </tr>
 
-                    <!-- Main Body -->
+                    <!-- Orange Accent -->
                     <tr>
-                        <td style="padding:35px 40px; color:#333333; font-size:16px; line-height:1.7;">
+                        <td style="height:4px; background-color:#F59E42; font-size:0; line-height:0;">
+                            &nbsp;
+                        </td>
+                    </tr>
 
-                            <p style="margin-top:0; margin-bottom:15px;">Hello,</p>
+                    <!-- Main Content -->
+                    <tr>
+                        <td style="padding:40px 35px 35px; color:#18181B;">
 
-                            <p style="margin-bottom:15px;">
-                                Welcome to <strong style="color:#000000;">{{ config('app.name') }}</strong>! We're excited to have you onboard.
+                            <!-- Heading -->
+                            <h2 style="margin:0 0 15px; font-size:24px; font-weight:700; color:#18181B;">
+                                Verify your email
+                            </h2>
+
+                            <p style="margin:0 0 20px; font-size:15px; line-height:1.7; color:#52525B;">
+                                Welcome to <strong style="color:#18181B;">NextStep</strong>! 
+                                We're glad you're here. Verify your email address to get started 
+                                on your career journey.
                             </p>
 
-                            <p style="margin-bottom:12px;">Here is your verification code:</p>
+                            <p style="margin:0 0 12px; font-size:14px; font-weight:600; color:#18181B;">
+                                Your verification code
+                            </p>
 
-                            <!-- Verification Code Box (Table for Gmail) -->
-                            <table align="center" cellpadding="0" cellspacing="0" style="background-color:#F59E42; border-radius:8px; margin:20px 0;">
+                            <!-- OTP Box -->
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                                style="margin:0 0 25px;">
                                 <tr>
-                                    <td align="center" style="color:#000000; font-size:26px; font-weight:bold; letter-spacing:6px; padding:15px 28px;">
-                                        {{ $verificationCode }}
+                                    <td align="center"
+                                        style="background-color:#FFF7ED; border:1px solid #FED7AA; border-radius:10px; padding:25px 15px;">
+
+                                        <span style="font-size:32px; font-weight:700; letter-spacing:8px; color:#18181B;">
+                                            {{ $verificationCode }}
+                                        </span>
+
                                     </td>
                                 </tr>
                             </table>
 
-                            <p style="margin-bottom:15px;">
-                                Enter this code in the verification page to activate your account. For your security, this code will expire shortly.
+                            <!-- Instructions -->
+                            <p style="margin:0 0 15px; font-size:14px; line-height:1.7; color:#52525B;">
+                                Enter this code on the email verification page to activate your account.
+                                This code expires in <strong style="color:#18181B;">5 minutes</strong>.
                             </p>
 
-                            <!-- Divider -->
-                            <table width="100%" cellpadding="0" cellspacing="0" style="margin:25px 0;">
+                            <!-- Security Note -->
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0"
+                                style="margin-top:25px;">
                                 <tr>
-                                    <td style="height:1px; background:#e5e5e5; line-height:1px; font-size:1px;">&nbsp;</td>
+                                    <td style="background-color:#FAFAFA; border-left:3px solid #F59E42; padding:15px 18px;">
+
+                                        <p style="margin:0; font-size:13px; line-height:1.7; color:#71717A;">
+                                            <strong style="color:#18181B;">Security notice:</strong>
+                                            Never share this code with anyone. If you didn't create
+                                            a NextStep account, you can safely ignore this email.
+                                        </p>
+
+                                    </td>
                                 </tr>
                             </table>
-
-                            <p style="font-size:13px; color:#777777; margin:0;">
-                                If you did not attempt to create an account, you can safely ignore this email.
-                            </p>
 
                         </td>
                     </tr>
 
                     <!-- Footer -->
                     <tr>
-                        <td bgcolor="#fafafa" style="text-align:center; padding:20px; font-size:12px; color:#777777; border-bottom-left-radius:12px; border-bottom-right-radius:12px;">
-                            © {{ date('Y') }} {{ config('app.name') }}. All rights reserved.
+                        <td style="background-color:#F4F4F5; padding:25px 30px; text-align:center;">
+
+                            <p style="margin:0 0 8px; font-size:13px; color:#52525B;">
+                                Building your future, one step at a time.
+                            </p>
+
+                            <p style="margin:0; font-size:12px; color:#A1A1AA;">
+                                &copy; {{ date('Y') }} {{ config('app.name') }}. All rights reserved.
+                            </p>
+
                         </td>
                     </tr>
 
                 </table>
-                <!-- End Card -->
+                <!-- Main Card End -->
 
             </td>
         </tr>
     </table>
-    <!-- End Outer Container -->
 
 </body>
 </html>

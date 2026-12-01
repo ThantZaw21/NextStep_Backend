@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AuthResource;
+use App\Http\Resources\UserResource;
 use App\Services\RegistrationService;
 use Illuminate\Http\Request;
 
@@ -30,7 +31,7 @@ class OtpVerificationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Email verified successfully.',
-            'user' => $user,
+            'user' => (new UserResource($user))->resolve($request),
             'token' => $token,
             'role' => $user->getRoleNames()->first(),
         ]);
@@ -62,13 +63,12 @@ class OtpVerificationController extends Controller
         $token = $user->createToken('API Token')->accessToken;
 
         $role = $user->getRoleNames()->first();
-        $organization = $user->clientProfile?->organization;
 
         return new AuthResource(
             $user,
             $role,
             $token,
-            $organization
+            null
         );
     }
 }

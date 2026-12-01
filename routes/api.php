@@ -17,6 +17,8 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\TwoFactorController;
+use App\Http\Resources\UserResource;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // --------------------------------------
@@ -69,6 +71,12 @@ Route::middleware(['auth:api', 'acl'])->prefix('v1')->group(function () {
 // 📦 PROTECTED API MODULE ROUTES
 // --------------------------------------
 Route::middleware('auth:api')->prefix('v1')->group(function () {
+    Route::get('me', function (Request $request) {
+        return response()->json([
+            'user' => new UserResource($request->user()),
+        ]);
+    });
+
     Route::post('logout', [AuthenticatedSessionController::class, 'apiLogout']);
 
     Route::apiResource('users', UserController::class);
