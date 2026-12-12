@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Mail\CandidateContactMail;
+use App\Models\Candidate;
 use App\Models\Resume;
-use App\Models\User;
 use App\Services\CandidateService;
 use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
@@ -25,38 +25,14 @@ class CandidateController extends Controller
     ) {
         $this->candidateService = $candidateService;
         $this->notificationService = $notificationService;
-    }
 
-    public function index(): JsonResponse
-    {
-        $candidates = $this->candidateService->getCandidates();
-
-        $candidates->getCollection()->transform(function (User $candidate) {
-            $candidate->setRelation(
-                'resumes',
-                $candidate->resumes->map(fn(Resume $resume) => [
-                    'id' => $resume->id,
-                    'file_name' => basename($resume->resume_file),
-                ])
-            );
-
-            return $candidate;
-        });
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Candidates retrieved successfully.',
-            'data' => $candidates,
-        ]);
+        parent::__construct($candidateService);
     }
 
     public function photo(int $candidateId)
     {
-        $candidate = User::query()
-            ->role('job_seeker')
-            ->where('is_active', true)
-            ->whereNotNull('email_verified_at')
-            ->findOrFail($candidateId);
+        $candidate = $this->candidateService->findContactableCandidate($candidateId);
+        $this->authorize('view', $candidate);
 
         $media = $candidate->profileImage();
 
@@ -73,15 +49,8 @@ class CandidateController extends Controller
 
     public function downloadResume(Request $request, int $candidateId, int $resumeId)
     {
-        if (!$request->user()->companies()->exists()) {
-            abort(403, 'Only company members can download candidate resumes.');
-        }
-
-        $candidate = User::query()
-            ->role('job_seeker')
-            ->where('is_active', true)
-            ->whereNotNull('email_verified_at')
-            ->findOrFail($candidateId);
+        $candidate = $this->candidateService->findContactableCandidate($candidateId);
+        $this->authorize('view', $candidate);
 
         $resume = Resume::query()
             ->where('user_id', $candidate->id)
@@ -119,6 +88,7 @@ class CandidateController extends Controller
         // Retrieve an eligible candidate.
         $candidate = $this->candidateService
             ->findContactableCandidate($candidateId);
+        $this->authorize('view', $candidate);
 
         // Queue the recruitment email.
         Mail::to($candidate->email)->queue(

@@ -281,8 +281,27 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
     Route::put('companies/{companyId}', [CompanyController::class, 'updateCompanyProfile'])
         ->whereNumber('companyId');
 
+    Route::post(
+        'companies/{companyId}/logo',
+        [CompanyController::class, 'uploadLogo']
+    )->whereNumber('companyId');
+
     // Company recruiters
     Route::get('companies/{companyId}/recruiters', [CompanyController::class, 'recruiters']);
+    Route::get(
+        'companies/{companyId}/recruiters/{recruiterId}/photo',
+        [CompanyController::class, 'recruiterPhoto']
+    )->whereNumber('companyId')->whereNumber('recruiterId');
+
+    Route::get(
+        'companies/{company}/invitations/pending',
+        [CompanyInvitationController::class, 'pending']
+    );
+
+    Route::delete(
+        'companies/{companyId}/recruiters/{recruiterId}',
+        [CompanyController::class, 'removeRecruiter']
+    );
 
     // Company invitations
     Route::post(
@@ -295,6 +314,11 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
         'companies/invitations/accept',
         [CompanyInvitationController::class, 'accept']
     )->middleware('verified');
+
+    Route::get(
+        'company/shortlisted-applicants',
+        [ApplicationController::class, 'shortlistedApplicants']
+    );
 
 
     /*
@@ -421,6 +445,10 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
 
     // Candidates available to companies
     Route::get('company/candidates', [CandidateController::class, 'index']);
+    Route::get(
+        'company/candidates/{candidateId}',
+        [CandidateController::class, 'show']
+    )->whereNumber('candidateId');
     Route::get(
         'company/candidates/{candidateId}/photo',
         [CandidateController::class, 'photo']

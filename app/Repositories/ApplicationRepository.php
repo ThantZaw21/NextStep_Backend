@@ -98,6 +98,57 @@ class ApplicationRepository extends BaseRepository
             ->paginate(15);
     }
 
+
+    // Retrieve shortlisted applicants for a company.
+    public function getCompanyShortlistedApplications(
+        int $companyId,
+        User $user
+    ): LengthAwarePaginator {
+
+        // Get the company-level recruiter role ID.
+        $recruiterRoleId = Role::query()
+            ->where('name', 'recruiter')
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->value('id');
+
+        // Check whether the authenticated user is a recruiter
+        // in this specific company.
+        $isRecruiter = $recruiterRoleId
+            && $user->companies()
+                ->where('companies.id', $companyId)
+                ->wherePivot('role_id', $recruiterRoleId)
+                ->exists();
+
+        return $this->model->newQuery()
+            ->whereHas('job', function ($query) use ($companyId, $isRecruiter, $user) {
+
+                $query->where('company_id', $companyId);
+
+                // Recruiters only see applications for their assigned jobs.
+                if ($isRecruiter) {
+                    $query->where('assigned_recruiter_id', $user->id);
+                }
+            })
+            ->whereHas('status', function ($query) {
+                $query->where('value', 'shortlisted');
+            })
+            ->with([
+                'job',
+                'user.userProfile',
+                'user.educations',
+                'user.experiences',
+                'user.skills',
+                'user.certifications',
+                'user.resumes',
+                'resume',
+                'status',
+            ])
+            ->latest('applied_at')
+            ->paginate(15);
+    }
+
+
     // Retrieve one applicant's details for a company application.
     public function findCompanyApplication(
         int $companyId,

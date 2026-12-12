@@ -90,6 +90,21 @@ class ApplicationController extends Controller
         );
     }
 
+
+    public function shortlistedApplicants(Request $request): JsonResponse
+    {
+        $applications = $this->service->getCompanyShortlistedApplications(
+            $request->user()
+        );
+
+        return $this->apiResponse(
+            JobApplicationResource::collection($applications),
+            200,
+            'Shortlisted applicants retrieved successfully.'
+        );
+    }
+
+
     // Retrieve one applicant's full details for the authenticated user's company.
     public function companyApplicantDetails(
         int $applicationId,
@@ -249,7 +264,7 @@ class ApplicationController extends Controller
         int $applicationId
     ): JsonResponse {
         $validated = $request->validate([
-            'status' => ['required', 'string', 'in:interview,offered'],
+            'status' => ['required', 'string', 'in:submitted,interview,offered'],
         ]);
 
         $application = $this->service->updateRecruitmentStatus(

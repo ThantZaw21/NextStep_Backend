@@ -36,6 +36,31 @@ class CompanyInvitationRepository extends BaseRepository
             ->first();
     }
 
+
+    /**
+     * Retrieve all pending invitations for a company.
+     */
+    public function getPendingByCompany(int $companyId)
+    {
+        return $this->model->newQuery()
+            ->where('company_id', $companyId)
+            ->whereNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->with(['inviter:id,first_name,last_name'])
+            ->latest()
+            ->get([
+                'id',
+                'company_id',
+                'invited_by',
+                'email',
+                'role_id',
+                'expires_at',
+                'created_at',
+            ]);
+    }
+
+
     /**
      * Find and lock an invitation using its hashed token.
      *

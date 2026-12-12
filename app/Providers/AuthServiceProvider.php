@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\ClientProfile;
+use App\Models\Candidate;
 use App\Models\CommonTable;
 use App\Models\MasterDataCategory;
 use App\Models\MasterDataItem;
@@ -11,6 +12,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Policies\ClientProfilePolicy;
+use App\Policies\CandidatePolicy;
 use App\Policies\CommonTablePolicy;
 use App\Policies\MasterDataCategoryPolicy;
 use App\Policies\MasterDataItemPolicy;
@@ -30,6 +32,7 @@ class AuthServiceProvider extends ServiceProvider
         Permission::class => PermissionPolicy::class,
         Organization::class => OrganizationPolicy::class,
         ClientProfile::class => ClientProfilePolicy::class,
+        Candidate::class => CandidatePolicy::class,
         CommonTable::class => CommonTablePolicy::class,
         MasterDataCategory::class => MasterDataCategoryPolicy::class,
         MasterDataItem::class => MasterDataItemPolicy::class,

@@ -8,6 +8,9 @@ use App\Services\CompanyService;
 use App\Http\Resources\CompanyResource;
 use App\Models\Company;
 use App\Http\Requests\CompanyUpdateRequest;
+use App\Http\Requests\CompanyLogoUploadRequest;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Storage;
 
 class CompanyController extends Controller
 {
@@ -106,6 +109,27 @@ class CompanyController extends Controller
         ]);
     }
 
+    public function recruiterPhoto(int $companyId, int $recruiterId)
+    {
+        $recruiter = $this->companyService->getCompanyRecruiterForPhoto(
+            $companyId,
+            $recruiterId,
+            request()->user()
+        );
+
+        $media = $recruiter->profileImage();
+
+        if (!$media || !Storage::disk('private')->exists($media->url)) {
+            abort(404, 'Recruiter profile photo not found.');
+        }
+
+        return Storage::disk('private')->response(
+            $media->url,
+            $media->original_filename,
+            ['Cache-Control' => 'private, no-store, no-cache, must-revalidate']
+        );
+    }
+
     public function updateCompanyProfile(CompanyUpdateRequest $request, int $companyId)
     {
         $company = $this->companyService->updateCompany(
@@ -120,6 +144,41 @@ class CompanyController extends Controller
             'data' => [
                 'company' => (new CompanyResource($company))->resolve(),
             ],
+        ]);
+    }
+
+    public function uploadLogo(
+        CompanyLogoUploadRequest $request,
+        int $companyId
+    ): \Illuminate\Http\JsonResponse {
+        $logo = $this->companyService->uploadCompanyLogo(
+            $companyId,
+            $request->user(),
+            $request->file('logo')
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Company logo uploaded successfully.',
+            'data' => [
+                'logo_url' => asset('storage/' . $logo->file_path),
+            ],
+        ]);
+    }
+
+    public function removeRecruiter(
+        int $companyId,
+        int $recruiterId
+    ): JsonResponse {
+        $this->companyService->removeCompanyRecruiter(
+            $companyId,
+            $recruiterId,
+            request()->user()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Recruiter removed successfully.',
         ]);
     }
 

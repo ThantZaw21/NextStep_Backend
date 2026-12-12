@@ -9,6 +9,8 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 class CompanyService extends Common
 {
     protected $company;
@@ -119,6 +121,34 @@ class CompanyService extends Common
         return $this->company->getCompanyRecruiters($companyId);
     }
 
+    public function getCompanyRecruiterForPhoto(
+        int $companyId,
+        int $recruiterId,
+        User $user
+    ): User {
+        $isCompanyMember = $user->companies()
+            ->where('companies.id', $companyId)
+            ->exists();
+
+        if (!$isCompanyMember) {
+            abort(403, 'You are not authorized to access this company.');
+        }
+
+        return $this->company->getCompanyRecruiter($companyId, $recruiterId);
+    }
+
+    public function removeCompanyRecruiter(
+        int $companyId,
+        int $recruiterId,
+        User $user
+    ): bool {
+        return $this->company->removeCompanyRecruiter(
+            $companyId,
+            $recruiterId,
+            $user
+        );
+    }
+
     public function updateCompany(int $companyId, User $user, array $data): Model
     {
         return $this->company->updateCompany(
@@ -126,5 +156,56 @@ class CompanyService extends Common
             $user,
             $data
         );
+    }
+
+    public function uploadCompanyLogo(
+        int $companyId,
+        User $user,
+        UploadedFile $file
+    ): Model {
+        $ownerRoleId = Role::query()
+            ->where('name', 'owner')
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->value('id');
+
+        $company = $user->companies()
+            ->where('companies.id', $companyId)
+            ->wherePivot('role_id', $ownerRoleId)
+            ->with('logo')
+            ->firstOrFail();
+
+        $oldLogo = $company->logo;
+
+        $fileName = $file->hashName();
+
+        $filePath = $file->storeAs(
+            'company-logos',
+            $fileName,
+            'public'
+        );
+
+        if (!$filePath) {
+            throw new \RuntimeException('Failed to store company logo.');
+        }
+
+        try {
+            $logo = $this->company->updateCompanyLogo(
+                $companyId,
+                $user,
+                $fileName,
+                $filePath
+            );
+
+            if ($oldLogo && $oldLogo->file_path !== $filePath) {
+                Storage::disk('public')->delete($oldLogo->file_path);
+            }
+
+            return $logo;
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($filePath);
+
+            throw $exception;
+        }
     }
 }

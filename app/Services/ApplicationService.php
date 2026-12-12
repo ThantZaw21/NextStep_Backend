@@ -143,6 +143,18 @@ class ApplicationService
         );
     }
 
+
+    public function getCompanyShortlistedApplications(User $user)
+    {
+        // Get the company associated with the authenticated user.
+        $company = $user->companies()->firstOrFail();
+
+        // Retrieve shortlisted applications for this company.
+        return $this->applicationRepository
+            ->getCompanyShortlistedApplications($company->id, $user);
+    }
+
+
     // Retrieve one applicant's details for the user's company.
     public function getCompanyApplication(
         User $user,
@@ -400,7 +412,7 @@ class ApplicationService
         $currentValue = $application->status?->value;
 
         $transitions = [
-            'shortlisted' => ['interview'],
+            'shortlisted' => ['submitted', 'interview'],
             'interview' => ['shortlisted', 'interview'],
             'offered' => ['interview'],
         ];

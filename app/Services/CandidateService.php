@@ -4,18 +4,14 @@ namespace App\Services;
 
 use App\Repositories\CandidateRepository;
 
-class CandidateService
+class CandidateService extends Common
 {
     protected CandidateRepository $candidateRepository;
 
     public function __construct(CandidateRepository $candidateRepository)
     {
+        parent::__construct($candidateRepository);
         $this->candidateRepository = $candidateRepository;
-    }
-
-    public function getCandidates()
-    {
-        return $this->candidateRepository->getCandidates();
     }
 
     public function findContactableCandidate(int $candidateId)

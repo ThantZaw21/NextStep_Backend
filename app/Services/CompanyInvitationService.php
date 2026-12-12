@@ -22,6 +22,17 @@ class CompanyInvitationService
     ) {
     }
 
+
+    /**
+     * Retrieve pending invitations for a company.
+     */
+    public function getPendingInvitations(int $companyId)
+    {
+        return $this->invitationRepository
+            ->getPendingByCompany($companyId);
+    }
+
+
     /**
      * Create a recruiter invitation for a company.
      *

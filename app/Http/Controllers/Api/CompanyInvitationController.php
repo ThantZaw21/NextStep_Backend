@@ -17,6 +17,39 @@ class CompanyInvitationController extends Controller
     ) {
     }
 
+
+    /**
+     * Retrieve pending invitations for a company.
+     */
+    public function pending(Company $company): JsonResponse
+    {
+        // Only the company owner can view pending invitations.
+        $ownerRole = \App\Models\Role::query()
+            ->where('name', 'owner')
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->firstOrFail();
+
+        $isOwner = $company->users()
+            ->where('users.id', request()->user()->id)
+            ->wherePivot('role_id', $ownerRole->id)
+            ->exists();
+
+        if (!$isOwner) {
+            abort(403, 'Only company owners can view pending invitations.');
+        }
+
+        $invitations = $this->invitationService
+            ->getPendingInvitations($company->id);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'invitations' => $invitations,
+            ],
+        ]);
+    }
+
     /**
      * Send an invitation to a recruiter.
      */
