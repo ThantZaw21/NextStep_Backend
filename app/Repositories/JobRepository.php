@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Contracts\JobInterface;
+use App\Models\Job;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+
+class JobRepository extends BaseRepository implements JobInterface
+{
+    public function __construct()
+    {
+        // Initialize BaseRepository with the Job model.
+        parent::__construct('Job');
+    }
+
+    /**
+     * Retrieve published jobs using the provided filters.
+     */
+    public function getPublishedJobs(array $filters): LengthAwarePaginator
+    {
+        return $this->model->newQuery()
+            ->with([
+                'company',
+                'category',
+                'jobType',
+                'employmentType',
+                'workType',
+                'experienceLevel',
+                'paymentType',
+                'paymentPeriod',
+            ])
+
+            // Only published jobs.
+            ->whereHas('status', function ($query) {
+                $query->where('category', 'job_status')
+                    ->where('value', 'published');
+            })
+
+            // Search by title, description, or company name.
+            ->when(!empty($filters['search']), function ($query) use ($filters) {
+                $search = $filters['search'];
+
+                $query->where(function ($query) use ($search) {
+                    $query->where('title', 'LIKE', "%{$search}%")
+                        ->orWhere('description', 'LIKE', "%{$search}%")
+                        ->orWhereHas('company', function ($companyQuery) use ($search) {
+                            $companyQuery->where('name', 'LIKE', "%{$search}%");
+                        });
+                });
+            })
+
+            // Filter by category.
+            ->when(!empty($filters['category_id']), function ($query) use ($filters) {
+                $query->where('category_id', $filters['category_id']);
+            })
+
+            // Filter by location.
+            ->when(!empty($filters['location']), function ($query) use ($filters) {
+                $query->where('location', 'LIKE', "%{$filters['location']}%");
+            })
+
+            // Filter by employment types.
+            ->when(!empty($filters['employment_type_ids']), function ($query) use ($filters) {
+                $query->whereIn('employment_type_id', $filters['employment_type_ids']);
+            })
+
+            // Filter by job types.
+            ->when(!empty($filters['job_type_ids']), function ($query) use ($filters) {
+                $query->whereIn('job_type_id', $filters['job_type_ids']);
+            })
+
+            // Filter by experience levels.
+            ->when(!empty($filters['experience_level_ids']), function ($query) use ($filters) {
+                $query->whereIn('experience_level_id', $filters['experience_level_ids']);
+            })
+
+            // Filter by workplace types.
+            ->when(!empty($filters['work_type_ids']), function ($query) use ($filters) {
+                $query->whereIn('work_type_id', $filters['work_type_ids']);
+            })
+
+            // Filter by date posted.
+            ->when(!empty($filters['date_posted']), function ($query) use ($filters) {
+                $days = (int) $filters['date_posted'];
+
+                $query->where('created_at', '>=', now()->subDays($days));
+            })
+
+            // Show newest jobs first.
+            ->latest()
+
+            // Paginate results and preserve query parameters.
+            ->paginate(10)
+            ->withQueryString();
+    }
+
+    /**
+     * Retrieve one published job by its ID.
+     */
+    public function getPublishedJobById(int $id): ?Job
+    {
+        return $this->model->newQuery()
+            ->with([
+                'company',
+                'category',
+                'jobType',
+                'employmentType',
+                'workType',
+                'experienceLevel',
+                'paymentType',
+                'paymentPeriod',
+            ])
+            ->whereHas('status', function ($query) {
+                $query->where('category', 'job_status')
+                    ->where('value', 'published');
+            })
+            ->where('id', $id)
+            ->first();
+    }
+
+    /**
+     * Retrieve jobs belonging to a company.
+     * Recruiters can only see their assigned jobs.
+     */
+    public function getCompanyJobs(
+        int $companyId,
+        User $user
+    ): LengthAwarePaginator {
+
+        // Find the company-scoped recruiter role ID.
+        $recruiterRoleId = Role::query()
+            ->where('name', 'recruiter')
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->value('id');
+
+        // Check the user's role in this specific company.
+        $isRecruiter = $recruiterRoleId
+            && $user->companies()
+                ->where('companies.id', $companyId)
+                ->wherePivot('role_id', $recruiterRoleId)
+                ->exists();
+
+        return $this->model->newQuery()
+            ->with([
+                'company',
+                'category',
+                'jobType',
+                'employmentType',
+                'workType',
+                'experienceLevel',
+                'paymentType',
+                'paymentPeriod',
+                'status',
+                'recruiter',
+            ])
+
+            // Only retrieve jobs belonging to this company.
+            ->where('company_id', $companyId)
+
+            // Recruiters only see their assigned jobs.
+            ->when($isRecruiter, function ($query) use ($user) {
+                $query->where('assigned_recruiter_id', $user->id);
+            })
+
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+    }
+
+    /**
+     * Delete a job only if it belongs to the specified company.
+     */
+    public function deleteCompanyJob(int $jobId, int $companyId): bool
+    {
+        $deleted = $this->model->newQuery()
+            ->where('id', $jobId)
+            ->where('company_id', $companyId)
+            ->delete();
+
+        return $deleted > 0;
+    }
+
+    /**
+     * Retrieve published jobs and internships belonging to a company.
+     */
+    public function getPublishedCompanyJobs(int $companyId): LengthAwarePaginator
+    {
+        return $this->model->newQuery()
+            ->with([
+                'company',
+                'category',
+                'jobType',
+                'employmentType',
+                'workType',
+                'experienceLevel',
+                'paymentType',
+                'paymentPeriod',
+            ])
+
+            // Only retrieve postings belonging to this company.
+            ->where('company_id', $companyId)
+
+            // Only show published jobs and internships.
+            ->whereHas('status', function ($query) {
+                $query->where('category', 'job_status')
+                    ->where('value', 'published');
+            })
+
+            // Show newest postings first.
+            ->latest()
+
+            // Display 10 postings per page.
+            ->paginate(10)
+            ->withQueryString();
+    }
+}

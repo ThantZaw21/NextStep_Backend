@@ -90,6 +90,22 @@ services:
     networks:
       - laravel
 
+  phpmyadmin:
+    container_name: based_code-phpmyadmin
+    image: phpmyadmin:latest
+    restart: unless-stopped
+    ports:
+      - "${PHPMYADMIN_HTTP_PORT:-8081}:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_ABSOLUTE_URI: http://localhost:8081/
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - laravel
+
   redis:
     image: redis:7-alpine
     container_name: based_code-redis

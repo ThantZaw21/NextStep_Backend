@@ -24,6 +24,12 @@ use App\Repositories\UserRepository;
 use App\Repositories\roleRepository;
 use App\Services\configFiles;
 use Illuminate\Support\ServiceProvider;
+use App\Contracts\CompanyInterface;
+use App\Repositories\CompanyRepository;
+use App\Contracts\JobInterface;
+use App\Repositories\JobRepository;
+use App\Contracts\JobCategoryInterface;
+use App\Repositories\JobCategoryRepository;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,12 +40,19 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(UserInterface::class, UserRepository::class);
         $this->app->bind(messageInterface::class, messageRepository::class);
         $this->app->bind(OrganizationInterface::class, OrganizationRepository::class);
+        $this->app->bind(CompanyInterface::class, CompanyRepository::class);
         $this->app->bind(ClientProfileInterface::class, ClientProfileRepository::class);
         $this->app->bind(CommonTableInterface::class, CommonTableRepository::class);
         $this->app->bind(MasterDataCategoryInterface::class, MasterDataCategoryRepository::class);
         $this->app->bind(MasterDataItemInterface::class, MasterDataItemRepository::class);
         $this->app->bind(MediaInterface::class, MediaRepository::class);
         $this->app->bind(configFiles::class);
+        $this->app->bind(JobInterface::class, JobRepository::class);
+        $this->app->bind(
+            JobCategoryInterface::class,
+            JobCategoryRepository::class
+        );
+
     }
 
     public function boot(): void

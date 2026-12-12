@@ -26,12 +26,11 @@ class AuthResource extends JsonResource
             'success' => true,
             'message' => 'Email verified successfully',
 
-            'user' => new UserResource($this),
-
+            'user' => new UserResource($this->resource),
             'role' => $this->role,
             'organization' => $this->when(
                 $this->organization !== null,
-                fn () => new OrganizationResource($this->organization)
+                fn() => new OrganizationResource($this->organization)
             ),
 
             'token' => $this->token,

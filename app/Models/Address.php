@@ -3,26 +3,53 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Address extends BaseModel
 {
     protected $fillable = [
-        'country_id', 'state_id', 'district_id', 'township_id', 'ward_id', 'street_id',
-        'address_line_1', 'address_line_2', 'building_name', 'unit_number',
-        'postal_code', 'landmark', 'latitude', 'longitude', 'is_default',
+        'country_id',
+        'state_id',
+        'district_id',
+        'township_id',
+        'ward_id',
+        'state_name',
+        'district_name',
+        'township_name',
+        'ward_name',
+        'address_line',
+        'postal_code',
     ];
 
-    protected function casts(): array
+    // An address can be associated with multiple companies.
+    public function companies(): HasMany
     {
-        return ['is_default' => 'boolean'];
+        return $this->hasMany(Company::class);
     }
 
-    public function addressable(): MorphTo { return $this->morphTo(); }
-    public function country(): BelongsTo { return $this->belongsTo(Country::class); }
-    public function state(): BelongsTo { return $this->belongsTo(State::class); }
-    public function district(): BelongsTo { return $this->belongsTo(District::class); }
-    public function township(): BelongsTo { return $this->belongsTo(Township::class); }
-    public function ward(): BelongsTo { return $this->belongsTo(Ward::class); }
-    public function street(): BelongsTo { return $this->belongsTo(Street::class); }
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(Country::class);
+    }
+
+    // An address belongs to one state or region.
+    public function state(): BelongsTo
+    {
+        return $this->belongsTo(State::class);
+    }
+
+    public function district(): BelongsTo
+    {
+        return $this->belongsTo(District::class);
+    }
+
+    public function township(): BelongsTo
+    {
+        return $this->belongsTo(Township::class);
+    }
+
+    public function ward(): BelongsTo
+    {
+        return $this->belongsTo(Ward::class);
+    }
 }

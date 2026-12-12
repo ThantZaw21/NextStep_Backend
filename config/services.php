@@ -57,4 +57,6 @@ return [
         'public' => env('STRIPE_PUBLIC'),
     ],
 
+    'frontend_url' => env('NEXTSTEP_FRONTEND_URL', 'http://localhost:5173'),
+
 ];

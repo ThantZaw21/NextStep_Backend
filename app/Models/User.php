@@ -10,6 +10,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -57,6 +58,14 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_enabled' => 'boolean',
             'two_factor_recovery_codes' => 'array',
         ];
+    }
+
+    // A user can belong to multiple companies.
+    public function companies()
+    {
+        return $this->belongsToMany(Company::class, 'company_users')
+            ->withPivot('role_id')
+            ->withTimestamps();
     }
 
     public function getNameAttribute()
@@ -115,8 +124,53 @@ class User extends Authenticatable implements MustVerifyEmail
             : $this->media()->first();
     }
 
-    public function addresses()
+    public function userProfile()
     {
-        return $this->morphMany(\App\Models\Address::class, 'addressable');
+        return $this->hasOne(UserProfile::class);
+    }
+
+    public function educations()
+    {
+        return $this->hasMany(Education::class);
+    }
+
+    public function experiences()
+    {
+        return $this->hasMany(Experience::class);
+    }
+
+    public function skills()
+    {
+        return $this->belongsToMany(Skill::class, 'user_skills')
+            ->withPivot('proficiency_level_id', 'created_at');
+    }
+
+
+    // A user can have multiple certifications.
+    public function certifications()
+    {
+        return $this->hasMany(Certification::class);
+    }
+
+    /**
+     * A user can have multiple resumes.
+     */
+    public function resumes()
+    {
+        return $this->hasMany(Resume::class);
+    }
+
+    // A user can select multiple career interests.
+    public function careerInterests()
+    {
+        return $this->belongsToMany(
+            MasterDataItem::class,
+            'user_career_interests'
+        )->withTimestamps();
+    }
+    // Retrieve all job applications submitted by this user.
+    public function jobApplications(): HasMany
+    {
+        return $this->hasMany(JobApplication::class);
     }
 }

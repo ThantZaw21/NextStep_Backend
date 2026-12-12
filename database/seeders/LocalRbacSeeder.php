@@ -26,7 +26,7 @@ class LocalRbacSeeder extends Seeder
 
     public function run(): void
     {
-        if (! app()->environment(['local', 'testing'])) {
+        if (!app()->environment(['local', 'testing'])) {
             return;
         }
 
@@ -72,6 +72,7 @@ class LocalRbacSeeder extends Seeder
             ['roles.rbac1331@gmail.com', 'Role', 'Administrator', 'role-administrator'],
             ['permissions.rbac1331@gmail.com', 'Permission', 'Administrator', 'permission-administrator'],
             ['member.rbac1331@gmail.com', 'Sample', 'Member', null],
+            ['admin@gmail.com', 'Thant', 'Zaw', 'super-admin'],
         ];
 
         foreach ($accounts as [$email, $firstName, $lastName, $roleName]) {
@@ -85,7 +86,7 @@ class LocalRbacSeeder extends Seeder
                 ]
             );
 
-            if ($roleName !== null && $user->wasRecentlyCreated && $createdRoles[$roleName]) {
+            if ($roleName !== null && !$user->hasRole($roleName)) {
                 $user->assignRole($roles[$roleName]);
             }
         }

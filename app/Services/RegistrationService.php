@@ -66,7 +66,7 @@ class RegistrationService extends Common
 
         $stored = Redis::get($key);
 
-        if (! $stored) {
+        if (!$stored) {
             return null;
         }
 
@@ -86,9 +86,9 @@ class RegistrationService extends Common
         $data = json_decode($stored, true);
 
         if (
-            ! $data ||
+            !$data ||
             empty($data['otp_hash']) ||
-            ! Hash::check($code, $data['otp_hash'])
+            !Hash::check($code, $data['otp_hash'])
         ) {
             return null;
         }
@@ -114,6 +114,11 @@ class RegistrationService extends Common
             'email_verified_at' => now(),
         ])->save();
 
+        // Assign the default role to users registering through the public registration form.
+        $jobSeekerRole = \App\Models\Role::findOrCreate('job_seeker', 'web');
+
+        $user->assignRole($jobSeekerRole);
+
         Redis::del($key);
         Redis::del($attemptKey);
 
@@ -136,13 +141,13 @@ class RegistrationService extends Common
 
         $stored = Redis::get($key);
 
-        if (! $stored) {
+        if (!$stored) {
             return false;
         }
 
         $data = json_decode($stored, true);
 
-        if (! $data) {
+        if (!$data) {
             return false;
         }
 
@@ -186,7 +191,7 @@ class RegistrationService extends Common
         }
 
         $stored = Redis::get("register:{$email}");
-        if (! $stored) {
+        if (!$stored) {
             return null;
         }
 
@@ -206,12 +211,12 @@ class RegistrationService extends Common
     public function verifyCode(string $email, string $code): ?array
     {
         $stored = Redis::get("register:{$email}");
-        if (! $stored) {
+        if (!$stored) {
             return null;
         }
 
         $data = json_decode($stored, true);
-        if (! $data || ! isset($data['code'])) {
+        if (!$data || !isset($data['code'])) {
             return null;
         }
 
@@ -232,7 +237,7 @@ class RegistrationService extends Common
         ]);
 
         // Handle image
-        if (! empty($data['image'])) {
+        if (!empty($data['image'])) {
             $this->handleMedia($user, $data['image']);
         }
 

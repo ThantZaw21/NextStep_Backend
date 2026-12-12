@@ -31,9 +31,9 @@ abstract class Controller
     public function __construct($service = null)
     {
         $this->customVariables = app(CustomVariables::class);
-        $this->customMessages  = app(CustomMessages::class);
-        $this->service         = $service;
-        $this->bladeFolder     = $service ? class_basename($service) : '';
+        $this->customMessages = app(CustomMessages::class);
+        $this->service = $service;
+        $this->bladeFolder = $service ? class_basename($service) : '';
     }
 
     // --------------------

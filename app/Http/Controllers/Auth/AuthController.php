@@ -10,10 +10,10 @@ use Illuminate\Http\Request;
 
 class AuthController extends Controller
 {
-    // public function __construct(AuthService $service)
-    // {
-    //     parent::__construct($service);
-    // }
+    public function __construct(AuthService $service)
+    {
+        parent::__construct($service);
+    }
 
     public function register(RegisterRequest $request)
     {
