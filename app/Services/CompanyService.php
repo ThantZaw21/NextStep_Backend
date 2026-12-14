@@ -142,6 +142,8 @@ class CompanyService extends Common
         int $recruiterId,
         User $user
     ): bool {
+        $this->authorizeCompanyOwner($companyId, $user);
+
         return $this->company->removeCompanyRecruiter(
             $companyId,
             $recruiterId,
@@ -149,8 +151,13 @@ class CompanyService extends Common
         );
     }
 
-    public function updateCompany(int $companyId, User $user, array $data): Model
-    {
+    public function updateCompany(
+        int $companyId,
+        User $user,
+        array $data
+    ): Model {
+        $this->authorizeCompanyOwner($companyId, $user);
+
         return $this->company->updateCompany(
             $companyId,
             $user,
@@ -207,5 +214,25 @@ class CompanyService extends Common
 
             throw $exception;
         }
+    }
+
+    private function authorizeCompanyOwner(int $companyId, User $user): void
+    {
+        $ownerRoleId = Role::query()
+            ->where('name', 'owner')
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->value('id');
+
+        $isOwner = $ownerRoleId && $user->companies()
+            ->where('companies.id', $companyId)
+            ->wherePivot('role_id', $ownerRoleId)
+            ->exists();
+
+        abort_unless(
+            $isOwner,
+            403,
+            'Only company owners can perform this action.'
+        );
     }
 }

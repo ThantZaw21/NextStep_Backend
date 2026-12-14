@@ -362,11 +362,16 @@ class InterviewService
     /**
      * Retrieve all interviews belonging to the authenticated company.
      */
+
     public function getCompanyInterviews(User $user)
     {
         $company = $user->companies()->firstOrFail();
 
+        $applicationIds = $this->applicationRepository
+            ->getCompanyApplicationIds($company->id, $user);
+
         return $this->interviewRepository
-            ->getByCompany($company->id);
+            ->getByApplicationIds($applicationIds);
     }
+
 }

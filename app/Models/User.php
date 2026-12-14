@@ -57,6 +57,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'two_factor_enabled' => 'boolean',
             'two_factor_recovery_codes' => 'array',
+            'is_active' => 'boolean', // Add this
         ];
     }
 

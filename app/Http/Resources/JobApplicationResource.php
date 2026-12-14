@@ -104,12 +104,25 @@ class JobApplicationResource extends JsonResource
                     ]),
                 ];
             }),
+            // Formal job offer information.
+            'offer' => $this->whenLoaded('offer', function () {
+                return $this->offer ? [
+                    'id' => $this->offer->id,
+                    'salary_min' => $this->offer->salary_min,
+                    'salary_max' => $this->offer->salary_max,
+                    'currency' => $this->offer->currency,
 
-            // Selected resume used for this application.
-            'resume' => $this->whenLoaded('resume', function () {
-                return $this->resume ? [
-                    'id' => $this->resume->id,
-                    'file_name' => basename($this->resume->resume_file),
+                    'salary_period' => $this->offer->salaryPeriod ? [
+                        'id' => $this->offer->salaryPeriod->id,
+                        'label' => $this->offer->salaryPeriod->label,
+                        'value' => $this->offer->salaryPeriod->value,
+                    ] : null,
+
+                    'location' => $this->offer->location,
+                    'response_deadline' => $this->offer->response_deadline,
+                    'expected_start_date' => $this->offer->expected_start_date,
+                    'employer_message' => $this->offer->employer_message,
+                    'offered_at' => $this->offer->offered_at,
                 ] : null;
             }),
         ];

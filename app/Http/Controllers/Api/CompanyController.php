@@ -122,12 +122,14 @@ class CompanyController extends Controller
         if (!$media || !Storage::disk('private')->exists($media->url)) {
             abort(404, 'Recruiter profile photo not found.');
         }
-
-        return Storage::disk('private')->response(
-            $media->url,
-            $media->original_filename,
-            ['Cache-Control' => 'private, no-store, no-cache, must-revalidate']
-        );
+        return response()->stream(function () use ($media) {
+            echo Storage::disk('private')->get($media->url);
+        }, 200, [
+            'Content-Type' => mime_content_type(
+                Storage::disk('private')->path($media->url)
+            ),
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+        ]);
     }
 
     public function updateCompanyProfile(CompanyUpdateRequest $request, int $companyId)
@@ -150,7 +152,7 @@ class CompanyController extends Controller
     public function uploadLogo(
         CompanyLogoUploadRequest $request,
         int $companyId
-    ): \Illuminate\Http\JsonResponse {
+    ): JsonResponse {
         $logo = $this->companyService->uploadCompanyLogo(
             $companyId,
             $request->user(),

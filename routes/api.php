@@ -38,7 +38,12 @@ use App\Http\Controllers\Api\SavedJobController;
 use App\Http\Controllers\Api\NotificationController;
 
 use App\Http\Controllers\Api\InterviewController;
+use App\Http\Controllers\Api\Admin\AdminDashboardController;
 
+use App\Http\Controllers\Api\Admin\AdminCompanyController;
+use App\Http\Controllers\Api\Admin\AdminUserController;
+
+use App\Http\Controllers\Api\Admin\AdminPostController;
 /*
 |--------------------------------------------------------------------------
 | 1. AUTHENTICATION ROUTES
@@ -337,6 +342,12 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
     // Company job management
     Route::get('company/jobs', [JobController::class, 'getCompanyJobs']);
 
+    // Update company job
+    Route::put(
+        'company/jobs/{id}',
+        [JobController::class, 'updateCompanyJob']
+    )->whereNumber('id');
+
     // Delete company job
     Route::delete('company/jobs/{id}', [JobController::class, 'deleteCompanyJob'])
         ->whereNumber('id');
@@ -370,6 +381,12 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
     Route::post(
         'company/applicants/{applicationId}/shortlist',
         [ApplicationController::class, 'shortlistApplicant']
+    )->whereNumber('applicationId');
+
+    // Send a formal job offer to an applicant.
+    Route::post(
+        'company/applicants/{applicationId}/offer',
+        [ApplicationController::class, 'sendOffer']
     )->whereNumber('applicationId');
 
     Route::post(
@@ -487,6 +504,31 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
             // Mark all notifications as read.
             Route::patch('/read-all', 'markAllAsRead');
         });
+
+    /*
+|--------------------------------------------------------------------------
+| ADMIN MODULE
+|--------------------------------------------------------------------------
+*/
+
+    /*
+    |--------------------------------------------------------------------------
+    | ADMIN MODULE
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware(['auth:api', 'permission:view admin dashboard'])
+        ->prefix('admin')
+        ->group(function () {
+            Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+
+            Route::get('/companies', [AdminCompanyController::class, 'index']);
+
+            Route::get('/users', [AdminUserController::class, 'index']);
+
+            Route::get('/posts', [AdminPostController::class, 'index']);
+        });
+
 
 });
 

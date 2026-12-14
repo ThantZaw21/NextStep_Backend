@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApplyJobRequest;
+use App\Http\Requests\OfferRequest;
+use App\Http\Resources\JobApplicationResource;
 use App\Models\Job;
 use App\Services\ApplicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Http\Resources\JobApplicationResource;
 use Illuminate\Support\Facades\Storage;
 
 class ApplicationController extends Controller
@@ -23,6 +24,7 @@ class ApplicationController extends Controller
         ApplyJobRequest $request,
         Job $job
     ): JsonResponse {
+
         $application = $this->service->applyForJob(
             $request->user(),
             $job,
@@ -30,11 +32,13 @@ class ApplicationController extends Controller
         );
 
         return $this->apiResponse(
-            new JobApplicationResource($application->load([
-                'job.company',
-                'status',
-                'resume',
-            ])),
+            new JobApplicationResource(
+                $application->load([
+                    'job.company',
+                    'status',
+                    'resume',
+                ])
+            ),
             201,
             'Your application has been submitted successfully.'
         );
@@ -52,9 +56,12 @@ class ApplicationController extends Controller
         );
     }
 
-    // Let the applicant accept or decline an offer on their own application.
-    public function respondToOffer(Request $request, int $applicationId): JsonResponse
-    {
+    // Accept or decline an offer.
+    public function respondToOffer(
+        Request $request,
+        int $applicationId
+    ): JsonResponse {
+
         $validated = $request->validate([
             'response' => ['required', 'string', 'in:accepted,rejected'],
         ]);
@@ -66,7 +73,10 @@ class ApplicationController extends Controller
         );
 
         if (!$application) {
-            return $this->apiErrorResponse('Application not found.', 404);
+            return $this->apiErrorResponse(
+                'Application not found.',
+                404
+            );
         }
 
         return $this->apiResponse(
@@ -90,7 +100,7 @@ class ApplicationController extends Controller
         );
     }
 
-
+    // Retrieve shortlisted applicants.
     public function shortlistedApplicants(Request $request): JsonResponse
     {
         $applications = $this->service->getCompanyShortlistedApplications(
@@ -104,8 +114,7 @@ class ApplicationController extends Controller
         );
     }
 
-
-    // Retrieve one applicant's full details for the authenticated user's company.
+    // Retrieve one applicant's full details.
     public function companyApplicantDetails(
         int $applicationId,
         Request $request
@@ -127,13 +136,13 @@ class ApplicationController extends Controller
             200,
             'Applicant details retrieved successfully.'
         );
-
-
     }
 
-    // Stream an applicant's private profile photo after checking company access.
-    public function companyApplicantPhoto(Request $request, int $applicationId)
-    {
+    // Stream an applicant's private profile photo.
+    public function companyApplicantPhoto(
+        Request $request,
+        int $applicationId
+    ) {
         $application = $this->service->getCompanyApplication(
             $request->user(),
             $applicationId
@@ -144,6 +153,7 @@ class ApplicationController extends Controller
         }
 
         $media = $application->user->profileImage();
+
         if (!$media || !Storage::disk('private')->exists($media->url)) {
             abort(404, 'Applicant profile photo not found.');
         }
@@ -151,7 +161,9 @@ class ApplicationController extends Controller
         return Storage::disk('private')->response(
             $media->url,
             $media->original_filename,
-            ['Cache-Control' => 'private, no-store, no-cache, must-revalidate']
+            [
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+            ]
         );
     }
 
@@ -160,13 +172,11 @@ class ApplicationController extends Controller
         Request $request,
         int $applicationId
     ) {
-        // Retrieve the application after checking company and recruiter access.
         $application = $this->service->getCompanyApplication(
             $request->user(),
             $applicationId
         );
 
-        // Ensure the application and its selected resume exist.
         if (
             !$application ||
             !$application->resume ||
@@ -177,7 +187,6 @@ class ApplicationController extends Controller
             abort(404, 'Applicant resume not found.');
         }
 
-        // Download the private resume file.
         return Storage::disk('private')->download(
             $application->resume->resume_file,
             basename($application->resume->resume_file)
@@ -204,7 +213,7 @@ class ApplicationController extends Controller
         );
     }
 
-    // Shortlist an applicant for further recruitment consideration.
+    // Shortlist an applicant.
     public function shortlistApplicant(
         Request $request,
         int $applicationId
@@ -229,20 +238,17 @@ class ApplicationController extends Controller
         );
     }
 
-
-    // Reject an applicant's job application.
+    // Reject an applicant.
     public function rejectApplicant(
         Request $request,
         int $applicationId
     ): JsonResponse {
 
-        // Ask the service to reject the application.
         $application = $this->service->rejectApplication(
             $request->user(),
             $applicationId
         );
 
-        // The application was not found or the recruiter has no access.
         if (!$application) {
             return $this->apiErrorResponse(
                 'Applicant not found or you are not authorized to reject this application.',
@@ -250,7 +256,6 @@ class ApplicationController extends Controller
             );
         }
 
-        // Return the updated application.
         return $this->apiResponse(
             new JobApplicationResource($application),
             200,
@@ -258,13 +263,18 @@ class ApplicationController extends Controller
         );
     }
 
-    // Move an application to a later recruitment stage.
+    // Update an applicant's recruitment status.
     public function updateApplicantStatus(
         Request $request,
         int $applicationId
     ): JsonResponse {
+
         $validated = $request->validate([
-            'status' => ['required', 'string', 'in:submitted,interview,offered'],
+            'status' => [
+                'required',
+                'string',
+                'in:submitted,interview',
+            ],
         ]);
 
         $application = $this->service->updateRecruitmentStatus(
@@ -287,4 +297,29 @@ class ApplicationController extends Controller
         );
     }
 
+    // Send a formal job offer.
+    public function sendOffer(
+        OfferRequest $request,
+        int $applicationId
+    ): JsonResponse {
+
+        $application = $this->service->sendOffer(
+            $request->user(),
+            $applicationId,
+            $request->validated()
+        );
+
+        if (!$application) {
+            return $this->apiErrorResponse(
+                'Applicant not found or you are not authorized to send an offer.',
+                404
+            );
+        }
+
+        return $this->apiResponse(
+            new JobApplicationResource($application),
+            201,
+            'Job offer sent successfully.'
+        );
+    }
 }

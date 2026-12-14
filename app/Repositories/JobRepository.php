@@ -23,7 +23,7 @@ class JobRepository extends BaseRepository implements JobInterface
     {
         return $this->model->newQuery()
             ->with([
-                'company',
+                'company.logo',
                 'category',
                 'jobType',
                 'employmentType',
@@ -31,7 +31,10 @@ class JobRepository extends BaseRepository implements JobInterface
                 'experienceLevel',
                 'paymentType',
                 'paymentPeriod',
+                'status',
+                'recruiter',
             ])
+            ->withCount('applications')
 
             // Only published jobs.
             ->whereHas('status', function ($query) {
@@ -121,28 +124,45 @@ class JobRepository extends BaseRepository implements JobInterface
             ->first();
     }
 
+
     /**
      * Retrieve jobs belonging to a company.
-     * Recruiters can only see their assigned jobs.
+     * Owners see all company jobs.
+     * Recruiters see only their assigned jobs.
      */
     public function getCompanyJobs(
         int $companyId,
         User $user
     ): LengthAwarePaginator {
 
-        // Find the company-scoped recruiter role ID.
-        $recruiterRoleId = Role::query()
-            ->where('name', 'recruiter')
+        // Get company-scoped role IDs.
+        $roles = Role::query()
+            ->whereIn('name', ['owner', 'recruiter'])
             ->where('scope', 'company')
             ->where('guard_name', 'web')
-            ->value('id');
+            ->pluck('id', 'name');
 
-        // Check the user's role in this specific company.
+        $ownerRoleId = $roles->get('owner');
+        $recruiterRoleId = $roles->get('recruiter');
+
+        // Get the user's role in this specific company.
+        $companyRoleId = $user->companies()
+            ->where('companies.id', $companyId)
+            ->value('company_users.role_id');
+
+        // Determine access level.
+        $isOwner = $ownerRoleId
+            && (int) $companyRoleId === (int) $ownerRoleId;
+
         $isRecruiter = $recruiterRoleId
-            && $user->companies()
-                ->where('companies.id', $companyId)
-                ->wherePivot('role_id', $recruiterRoleId)
-                ->exists();
+            && (int) $companyRoleId === (int) $recruiterRoleId;
+
+        // Reject users without an authorized company role.
+        abort_unless(
+            $isOwner || $isRecruiter,
+            403,
+            'You are not authorized to view these job posts.'
+        );
 
         return $this->model->newQuery()
             ->with([
@@ -157,11 +177,10 @@ class JobRepository extends BaseRepository implements JobInterface
                 'status',
                 'recruiter',
             ])
-
-            // Only retrieve jobs belonging to this company.
+            ->withCount('applications')
             ->where('company_id', $companyId)
 
-            // Recruiters only see their assigned jobs.
+            // Recruiters only see their assigned posts.
             ->when($isRecruiter, function ($query) use ($user) {
                 $query->where('assigned_recruiter_id', $user->id);
             })
@@ -170,6 +189,7 @@ class JobRepository extends BaseRepository implements JobInterface
             ->paginate(10)
             ->withQueryString();
     }
+
 
     /**
      * Delete a job only if it belongs to the specified company.
@@ -216,5 +236,26 @@ class JobRepository extends BaseRepository implements JobInterface
             // Display 10 postings per page.
             ->paginate(10)
             ->withQueryString();
+    }
+
+    public function updateCompanyJob(
+        int $jobId,
+        int $companyId,
+        array $data
+    ): ?Job {
+        // Find the job belonging to the specified company.
+        $job = $this->model
+            ->where('company_id', $companyId)
+            ->find($jobId);
+
+        // Return null if the job does not exist.
+        if (!$job) {
+            return null;
+        }
+
+        // Update the job information.
+        $job->update($data);
+
+        return $job->fresh();
     }
 }

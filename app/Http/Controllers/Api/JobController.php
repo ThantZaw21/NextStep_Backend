@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use App\Http\Resources\JobResource;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Request;
+use App\Http\Requests\UpdateJobRequest;
 
 class JobController extends Controller
 {
@@ -131,5 +132,22 @@ class JobController extends Controller
             200,
             'Job posting deleted successfully.'
         );
+    }
+
+    public function updateCompanyJob(
+        UpdateJobRequest $request,
+        int $id
+    ): JsonResponse {
+        $job = $this->jobService->updateCompanyJob(
+            $id,
+            $request->validated(),
+            $request->user()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Job updated successfully.',
+            'data' => $job,
+        ]);
     }
 }

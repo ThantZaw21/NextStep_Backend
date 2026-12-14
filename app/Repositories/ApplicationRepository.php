@@ -6,6 +6,7 @@ use App\Models\Job;
 use App\Models\JobApplication;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\JobOffer;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,12 @@ class ApplicationRepository extends BaseRepository
     public function getUserApplications(User $user): Collection
     {
         return $user->jobApplications()
-            ->with(['job.company', 'status', 'resume'])
+            ->with([
+                'job.company',
+                'status',
+                'resume',
+                'offer.salaryPeriod',
+            ])
             ->latest('applied_at')
             ->get();
     }
@@ -47,7 +53,12 @@ class ApplicationRepository extends BaseRepository
         int $applicationId
     ): ?JobApplication {
         return $user->jobApplications()
-            ->with(['job.company', 'status', 'resume'])
+            ->with([
+                'job.company',
+                'status',
+                'resume',
+                'offer.salaryPeriod',
+            ])
             ->find($applicationId);
     }
 
@@ -58,27 +69,39 @@ class ApplicationRepository extends BaseRepository
         User $user
     ): LengthAwarePaginator {
 
-        // Get the company-level recruiter role ID.
-        $recruiterRoleId = Role::query()
-            ->where('name', 'recruiter')
+        // Get company-scoped owner and recruiter role IDs.
+        $roles = Role::query()
+            ->whereIn('name', ['owner', 'recruiter'])
             ->where('scope', 'company')
             ->where('guard_name', 'web')
-            ->value('id');
+            ->pluck('id', 'name');
 
-        // Check whether the authenticated user is a recruiter
-        // in this specific company.
+        $ownerRoleId = $roles->get('owner');
+        $recruiterRoleId = $roles->get('recruiter');
+
+        // Get the user's role in this company.
+        $companyRoleId = $user->companies()
+            ->where('companies.id', $companyId)
+            ->value('company_users.role_id');
+
+        $isOwner = $ownerRoleId
+            && (int) $companyRoleId === (int) $ownerRoleId;
+
         $isRecruiter = $recruiterRoleId
-            && $user->companies()
-                ->where('companies.id', $companyId)
-                ->wherePivot('role_id', $recruiterRoleId)
-                ->exists();
+            && (int) $companyRoleId === (int) $recruiterRoleId;
+
+        // Reject unauthorized company members.
+        abort_unless(
+            $isOwner || $isRecruiter,
+            403,
+            'You are not authorized to view company applicants.'
+        );
 
         return $this->model->newQuery()
             ->whereHas('job', function ($query) use ($companyId, $isRecruiter, $user) {
-
                 $query->where('company_id', $companyId);
 
-                // Recruiters only see applications for their assigned jobs.
+                // Recruiters only see applications for assigned jobs.
                 if ($isRecruiter) {
                     $query->where('assigned_recruiter_id', $user->id);
                 }
@@ -99,33 +122,47 @@ class ApplicationRepository extends BaseRepository
     }
 
 
+
     // Retrieve shortlisted applicants for a company.
+
     public function getCompanyShortlistedApplications(
         int $companyId,
         User $user
     ): LengthAwarePaginator {
 
-        // Get the company-level recruiter role ID.
-        $recruiterRoleId = Role::query()
-            ->where('name', 'recruiter')
+        // Get company-scoped owner and recruiter role IDs.
+        $roles = Role::query()
+            ->whereIn('name', ['owner', 'recruiter'])
             ->where('scope', 'company')
             ->where('guard_name', 'web')
-            ->value('id');
+            ->pluck('id', 'name');
 
-        // Check whether the authenticated user is a recruiter
-        // in this specific company.
+        $ownerRoleId = $roles->get('owner');
+        $recruiterRoleId = $roles->get('recruiter');
+
+        // Get the user's role in this company.
+        $companyRoleId = $user->companies()
+            ->where('companies.id', $companyId)
+            ->value('company_users.role_id');
+
+        $isOwner = $ownerRoleId
+            && (int) $companyRoleId === (int) $ownerRoleId;
+
         $isRecruiter = $recruiterRoleId
-            && $user->companies()
-                ->where('companies.id', $companyId)
-                ->wherePivot('role_id', $recruiterRoleId)
-                ->exists();
+            && (int) $companyRoleId === (int) $recruiterRoleId;
+
+        // Reject unauthorized users.
+        abort_unless(
+            $isOwner || $isRecruiter,
+            403,
+            'You are not authorized to view shortlisted applicants.'
+        );
 
         return $this->model->newQuery()
             ->whereHas('job', function ($query) use ($companyId, $isRecruiter, $user) {
-
                 $query->where('company_id', $companyId);
 
-                // Recruiters only see applications for their assigned jobs.
+                // Recruiters only see their assigned jobs.
                 if ($isRecruiter) {
                     $query->where('assigned_recruiter_id', $user->id);
                 }
@@ -150,33 +187,46 @@ class ApplicationRepository extends BaseRepository
 
 
     // Retrieve one applicant's details for a company application.
+
     public function findCompanyApplication(
         int $companyId,
         User $user,
         int $applicationId
     ): ?JobApplication {
-
-        // Get the company-level recruiter role ID.
-        $recruiterRoleId = Role::query()
-            ->where('name', 'recruiter')
+        // Get company-scoped owner and recruiter role IDs.
+        $roles = Role::query()
+            ->whereIn('name', ['owner', 'recruiter'])
             ->where('scope', 'company')
             ->where('guard_name', 'web')
-            ->value('id');
+            ->pluck('id', 'name');
 
-        // Check whether the user is a recruiter in this company.
+        $ownerRoleId = $roles->get('owner');
+        $recruiterRoleId = $roles->get('recruiter');
+
+        // Get the user's role in this company.
+        $companyRoleId = $user->companies()
+            ->where('companies.id', $companyId)
+            ->value('company_users.role_id');
+
+        $isOwner = $ownerRoleId
+            && (int) $companyRoleId === (int) $ownerRoleId;
+
         $isRecruiter = $recruiterRoleId
-            && $user->companies()
-                ->where('companies.id', $companyId)
-                ->wherePivot('role_id', $recruiterRoleId)
-                ->exists();
+            && (int) $companyRoleId === (int) $recruiterRoleId;
+
+        // Reject unauthorized users.
+        abort_unless(
+            $isOwner || $isRecruiter,
+            403,
+            'You are not authorized to access this applicant.'
+        );
 
         return $this->model->newQuery()
             ->where('id', $applicationId)
             ->whereHas('job', function ($query) use ($companyId, $isRecruiter, $user) {
-
                 $query->where('company_id', $companyId);
 
-                // Recruiters can only access their assigned jobs.
+                // Recruiters can only access applicants for assigned jobs.
                 if ($isRecruiter) {
                     $query->where('assigned_recruiter_id', $user->id);
                 }
@@ -192,9 +242,11 @@ class ApplicationRepository extends BaseRepository
                 'user.resumes',
                 'resume',
                 'status',
+                'offer.salaryPeriod',
             ])
             ->first();
     }
+
 
     // Update an application's status and record its history.
     public function updateStatusWithHistory(
@@ -228,5 +280,49 @@ class ApplicationRepository extends BaseRepository
             'user',
             'resume',
         ]);
+    }
+
+    /**
+     * Create a formal job offer for an application.
+     */
+    public function createOffer(
+        JobApplication $application,
+        array $data
+    ): JobOffer {
+        return $application->offer()->create([
+            ...$data,
+            'offered_at' => now(),
+        ]);
+    }
+
+    public function getCompanyApplicationIds(int $companyId, User $user)
+    {
+        $roles = Role::query()
+            ->whereIn('name', ['owner', 'recruiter'])
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->pluck('id', 'name');
+
+        $companyRoleId = $user->companies()
+            ->where('companies.id', $companyId)
+            ->value('company_users.role_id');
+
+        $isOwner = $roles->get('owner')
+            && (int) $companyRoleId === (int) $roles->get('owner');
+
+        $isRecruiter = $roles->get('recruiter')
+            && (int) $companyRoleId === (int) $roles->get('recruiter');
+
+        abort_unless($isOwner || $isRecruiter, 403);
+
+        return $this->model->newQuery()
+            ->whereHas('job', function ($query) use ($companyId, $isRecruiter, $user) {
+                $query->where('company_id', $companyId);
+
+                if ($isRecruiter) {
+                    $query->where('assigned_recruiter_id', $user->id);
+                }
+            })
+            ->pluck('id');
     }
 }

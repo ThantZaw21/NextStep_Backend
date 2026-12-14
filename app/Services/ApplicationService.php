@@ -8,19 +8,17 @@ use App\Models\JobApplication;
 use App\Models\User;
 use App\Repositories\ApplicationRepository;
 use App\Repositories\InterviewRepository;
-use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Mail\ApplicantShortlistedMail;
-use Illuminate\Support\Facades\Mail;
 use App\Mail\ApplicantRejectedMail;
+use Illuminate\Support\Facades\Mail;
 
 class ApplicationService
 {
     protected ApplicationRepository $applicationRepository;
     protected NotificationService $notificationService;
-
     protected InterviewRepository $interviewRepository;
 
     public function __construct(
@@ -40,7 +38,6 @@ class ApplicationService
         array $data
     ): JobApplication {
 
-        // 1. Retrieve the active Published job status.
         $publishedStatus = CommonValue::where('category', 'job_status')
             ->where('value', 'published')
             ->where('is_active', true)
@@ -52,7 +49,6 @@ class ApplicationService
             );
         }
 
-        // 2. Retrieve the active Submitted application status.
         $submittedStatus = CommonValue::where('category', 'application_status')
             ->where('value', 'submitted')
             ->where('is_active', true)
@@ -64,14 +60,12 @@ class ApplicationService
             );
         }
 
-        // 3. Only published jobs can receive applications.
-        if ($job->status_id !== $publishedStatus->id) {
+        if ((int) $job->status_id !== (int) $publishedStatus->id) {
             throw ValidationException::withMessages([
                 'job' => ['This job is not currently accepting applications.'],
             ]);
         }
 
-        // 4. Prevent applications after the deadline.
         if (
             $job->application_deadline &&
             $job->application_deadline->endOfDay()->isPast()
@@ -81,25 +75,20 @@ class ApplicationService
             ]);
         }
 
-        // 5. Prevent duplicate applications.
         if ($this->applicationRepository->hasApplied($user, $job)) {
             throw ValidationException::withMessages([
                 'job' => ['You have already applied for this job.'],
             ]);
         }
 
-        // 6. Require the applicant to select a resume.
         $resumeId = $data['resume_id'] ?? null;
 
         if (!$resumeId) {
             throw ValidationException::withMessages([
-                'resume_id' => [
-                    'Please select a resume before applying.',
-                ],
+                'resume_id' => ['Please select a resume before applying.'],
             ]);
         }
 
-        // 7. Ensure the selected resume belongs to this user.
         $resumeExists = $user->resumes()
             ->where('id', $resumeId)
             ->exists();
@@ -112,7 +101,6 @@ class ApplicationService
             ]);
         }
 
-        // 8. Create the application inside a database transaction.
         return DB::transaction(function () use ($user, $job, $data, $resumeId, $submittedStatus) {
             return $this->applicationRepository->createApplication([
                 'application_reference' => 'APP-' . strtoupper(Str::random(12)),
@@ -143,17 +131,14 @@ class ApplicationService
         );
     }
 
-
+    // Retrieve shortlisted applications for the user's company.
     public function getCompanyShortlistedApplications(User $user)
     {
-        // Get the company associated with the authenticated user.
         $company = $user->companies()->firstOrFail();
 
-        // Retrieve shortlisted applications for this company.
         return $this->applicationRepository
             ->getCompanyShortlistedApplications($company->id, $user);
     }
-
 
     // Retrieve one applicant's details for the user's company.
     public function getCompanyApplication(
@@ -161,10 +146,8 @@ class ApplicationService
         int $applicationId
     ): ?JobApplication {
 
-        // Find the user's company.
         $company = $user->companies()->firstOrFail();
 
-        // Retrieve the application with company and recruiter access checks.
         return $this->applicationRepository->findCompanyApplication(
             $company->id,
             $user,
@@ -183,45 +166,64 @@ class ApplicationService
         );
     }
 
-    /** Save the candidate's decision on an offer they received. */
+    // Save the candidate's decision on an offer.
     public function respondToOffer(
         User $user,
         int $applicationId,
         string $response
     ): ?JobApplication {
-        $application = $this->getUserApplication($user, $applicationId);
 
-        if (!$application) {
-            return null;
-        }
+        return DB::transaction(function () use ($user, $applicationId, $response) {
+            $application = $user->jobApplications()
+                ->whereKey($applicationId)
+                ->lockForUpdate()
+                ->first();
 
-        if ($application->status?->value !== 'offered') {
-            throw ValidationException::withMessages([
-                'response' => ['This application is not waiting for an offer response.'],
-            ]);
-        }
+            if (!$application) {
+                return null;
+            }
 
-        $newValue = $response === 'accepted' ? 'hired' : 'rejected';
-        $newStatus = CommonValue::where('category', 'application_status')
-            ->where('value', $newValue)
-            ->where('is_active', true)
-            ->first();
+            $application->load(['status', 'offer']);
 
-        if (!$newStatus) {
-            throw new \LogicException("The {$newValue} application status is missing from common_values.");
-        }
+            if ($application->status?->value !== 'offered') {
+                throw ValidationException::withMessages([
+                    'response' => [
+                        'This application is not waiting for an offer response.',
+                    ],
+                ]);
+            }
 
-        return DB::transaction(function () use ($application, $newStatus, $user, $response, $newValue) {
-            $updatedApplication = $this->applicationRepository->updateStatusWithHistory(
-                $application,
-                $newStatus->id,
-                $user,
-                $response === 'accepted'
-                ? 'Candidate accepted the offer.'
-                : 'Candidate declined the offer.'
-            );
+            if (!$application->offer) {
+                throw ValidationException::withMessages([
+                    'response' => [
+                        'No formal offer was found for this application.',
+                    ],
+                ]);
+            }
 
-            // Cancel any remaining scheduled interviews.
+            $newValue = $response === 'accepted' ? 'hired' : 'rejected';
+
+            $newStatus = CommonValue::where('category', 'application_status')
+                ->where('value', $newValue)
+                ->where('is_active', true)
+                ->first();
+
+            if (!$newStatus) {
+                throw new \LogicException(
+                    "The {$newValue} application status is missing from common_values."
+                );
+            }
+
+            $updatedApplication = $this->applicationRepository
+                ->updateStatusWithHistory(
+                    $application,
+                    $newStatus->id,
+                    $user,
+                    $response === 'accepted'
+                    ? 'Candidate accepted the offer.'
+                    : 'Candidate declined the offer.'
+                );
+
             $cancelledStatus = CommonValue::where('category', 'interview_status')
                 ->where('value', 'cancelled')
                 ->where('is_active', true)
@@ -242,14 +244,13 @@ class ApplicationService
         });
     }
 
-
     // Shortlist an applicant for further recruitment consideration.
     public function shortlistApplication(
         User $user,
         int $applicationId
     ): ?JobApplication {
 
-        // 1. Verify the recruiter can access this application.
+        // Verify company membership and assigned-job access.
         $application = $this->getCompanyApplication(
             $user,
             $applicationId
@@ -259,12 +260,11 @@ class ApplicationService
             return null;
         }
 
-        // 2. Only submitted or under-review applications can be shortlisted.
         if (
             !in_array($application->status?->value, [
                 'submitted',
                 'under_review',
-            ])
+            ], true)
         ) {
             throw ValidationException::withMessages([
                 'status' => [
@@ -273,7 +273,6 @@ class ApplicationService
             ]);
         }
 
-        // 3. Retrieve the active Shortlisted status.
         $shortlistedStatus = CommonValue::where('category', 'application_status')
             ->where('value', 'shortlisted')
             ->where('is_active', true)
@@ -285,7 +284,6 @@ class ApplicationService
             );
         }
 
-        // 4. Update status and record history in one transaction.
         $updatedApplication = DB::transaction(function () use ($application, $shortlistedStatus, $user) {
             return $this->applicationRepository->updateStatusWithHistory(
                 $application,
@@ -295,7 +293,7 @@ class ApplicationService
             );
         });
 
-        // 5. Queue the email after the transaction commits.
+        // Send email and notification after the status update.
         Mail::to($updatedApplication->user->email)
             ->queue(new ApplicantShortlistedMail($updatedApplication));
 
@@ -306,16 +304,13 @@ class ApplicationService
         return $updatedApplication;
     }
 
-
-    /**
-     * Reject an applicant's job application.
-     */
+    // Reject an applicant's job application.
     public function rejectApplication(
         User $user,
         int $applicationId
     ): ?JobApplication {
 
-        // 1. Verify that the recruiter can access this application.
+        // Verify company membership and assigned-job access.
         $application = $this->getCompanyApplication(
             $user,
             $applicationId
@@ -325,14 +320,13 @@ class ApplicationService
             return null;
         }
 
-        // 2. Only active recruitment stages can be rejected.
         if (
             !in_array($application->status?->value, [
                 'submitted',
                 'under_review',
                 'shortlisted',
                 'interview',
-            ])
+            ], true)
         ) {
             throw ValidationException::withMessages([
                 'status' => [
@@ -341,7 +335,6 @@ class ApplicationService
             ]);
         }
 
-        // 3. Retrieve the active Rejected status.
         $rejectedStatus = CommonValue::where('category', 'application_status')
             ->where('value', 'rejected')
             ->where('is_active', true)
@@ -353,16 +346,14 @@ class ApplicationService
             );
         }
 
-        // 4. Update status and record history in one transaction.
         $updatedApplication = DB::transaction(function () use ($application, $rejectedStatus, $user) {
-            $updatedApplication = $this->applicationRepository->updateStatusWithHistory(
+            $updated = $this->applicationRepository->updateStatusWithHistory(
                 $application,
                 $rejectedStatus->id,
                 $user,
                 'Applicant rejected by recruiter.'
             );
 
-            // Cancel any remaining scheduled interviews.
             $cancelledStatus = CommonValue::where('category', 'interview_status')
                 ->where('value', 'cancelled')
                 ->where('is_active', true)
@@ -379,10 +370,9 @@ class ApplicationService
                 $cancelledStatus->id
             );
 
-            return $updatedApplication;
+            return $updated;
         });
 
-        // 5. Queue the rejection email after the transaction commits.
         Mail::to($updatedApplication->user->email)
             ->queue(new ApplicantRejectedMail($updatedApplication));
 
@@ -394,30 +384,35 @@ class ApplicationService
         return $updatedApplication;
     }
 
-    /** Update later recruitment stages and record the change in status history. */
+    // Update later recruitment stages.
     public function updateRecruitmentStatus(
         User $user,
         int $applicationId,
         string $newValue
     ): ?JobApplication {
+
         $application = $this->getCompanyApplication($user, $applicationId);
 
         if (!$application) {
             return null;
         }
 
-        // Always check the latest database status, not a previously loaded relation.
         $application->refresh()->load('status');
-
-        $currentValue = $application->status?->value;
 
         $transitions = [
             'shortlisted' => ['submitted', 'interview'],
-            'interview' => ['shortlisted', 'interview'],
-            'offered' => ['interview'],
+            'interview' => ['shortlisted'],
         ];
 
-        if (!in_array($currentValue, $transitions[$newValue] ?? [], true)) {
+        $currentValue = $application->status?->value;
+
+        if (
+            !in_array(
+                $currentValue,
+                $transitions[$newValue] ?? [],
+                true
+            )
+        ) {
             throw ValidationException::withMessages([
                 'status' => [
                     'This application cannot move to that status from its current status.',
@@ -436,7 +431,7 @@ class ApplicationService
             );
         }
 
-        $updatedApplication = DB::transaction(
+        return DB::transaction(
             fn() => $this->applicationRepository->updateStatusWithHistory(
                 $application,
                 $newStatus->id,
@@ -444,13 +439,77 @@ class ApplicationService
                 "Application status changed to {$newValue}."
             )
         );
+    }
 
-        if ($newValue === 'offered') {
-            $this->notificationService->notifyOfferReceived($updatedApplication);
+    // Send a formal job offer to an applicant.
+    public function sendOffer(
+        User $user,
+        int $applicationId,
+        array $offerData
+    ): ?JobApplication {
+
+        $application = $this->getCompanyApplication(
+            $user,
+            $applicationId
+        );
+
+        // Ensure the application exists and is accessible.
+        if (!$application) {
+            return null;
         }
+
+        if ($application->status?->value !== 'interview') {
+            throw ValidationException::withMessages([
+                'application' => [
+                    'An offer can only be sent to an applicant at the interview stage.',
+                ],
+            ]);
+        }
+
+        if ($application->offer()->exists()) {
+            throw ValidationException::withMessages([
+                'application' => [
+                    'An offer has already been sent for this application.',
+                ],
+            ]);
+        }
+
+        $offeredStatus = CommonValue::where('category', 'application_status')
+            ->where('value', 'offered')
+            ->where('is_active', true)
+            ->first();
+
+        if (!$offeredStatus) {
+            throw new \LogicException(
+                'The offered application status could not be found.'
+            );
+        }
+
+        $updatedApplication = DB::transaction(function () use ($application, $offerData, $offeredStatus, $user) {
+            $this->applicationRepository->createOffer(
+                $application,
+                $offerData
+            );
+
+            return $this->applicationRepository->updateStatusWithHistory(
+                $application,
+                $offeredStatus->id,
+                $user,
+                'Formal job offer sent.'
+            );
+        });
+
+        $updatedApplication->load([
+            'offer.salaryPeriod',
+            'job.company',
+            'status',
+            'user',
+        ]);
+
+        $this->notificationService->notifyOfferReceived(
+            $updatedApplication
+        );
 
         return $updatedApplication;
     }
-
-
 }

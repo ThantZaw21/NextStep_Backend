@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class JobApplication extends BaseModel
 {
@@ -49,5 +50,10 @@ class JobApplication extends BaseModel
     public function interviews(): HasMany
     {
         return $this->hasMany(Interview::class, 'job_application_id');
+    }
+
+    public function offer(): HasOne
+    {
+        return $this->hasOne(JobOffer::class, 'application_id');
     }
 }

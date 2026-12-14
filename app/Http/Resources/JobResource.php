@@ -44,6 +44,9 @@ class JobResource extends JsonResource
                 'industry' => $this->company?->industry,
                 'company_size' => $this->company?->company_size,
                 'website' => $this->company?->website,
+                'logo_url' => $this->company?->logo?->file_path
+                    ? asset('storage/' . $this->company->logo->file_path)
+                    : null,
             ],
 
             // Job classifications

@@ -112,4 +112,23 @@ class InterviewRepository extends BaseRepository
             ->orderByDesc('scheduled_at')
             ->get();
     }
+
+
+    public function getByApplicationIds($applicationIds)
+    {
+        return Interview::query()
+            ->whereIn('job_application_id', $applicationIds)
+            ->with([
+                'application.user',
+                'application.status',
+                'application.job.company',
+                'scheduler',
+                'interviewer',
+                'interviewType',
+                'status',
+            ])
+            ->orderByDesc('scheduled_at')
+            ->get();
+    }
+
 }
