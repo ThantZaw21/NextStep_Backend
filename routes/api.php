@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\Admin\AdminCompanyController;
 use App\Http\Controllers\Api\Admin\AdminUserController;
 use App\Http\Controllers\Api\Admin\AdminPostController;
+use App\Http\Controllers\Api\IndustryController;
 
 
 /*
@@ -169,7 +170,6 @@ Route::middleware(['auth:api', 'user.active'])->group(function () {
 Route::middleware(['auth:api', 'user.active'])->prefix('v1/profile')->group(function () {
 
     // Career interests
-    Route::get('/career-interests/options', [ProfileController::class, 'getCareerInterestOptions']);
     Route::get('/career-interests', [ProfileController::class, 'getCareerInterests']);
     Route::put('/career-interests', [ProfileController::class, 'updateCareerInterests']);
 
@@ -491,6 +491,9 @@ Route::middleware(['auth:api', 'user.active'])->prefix('v1')->group(function () 
 
     Route::get('job-categories', [JobCategoryController::class, 'index']);
     Route::get('job-options', [JobOptionController::class, 'index']);
+
+    Route::get('industries', [IndustryController::class, 'index']);
+    Route::get('job-categories', [JobCategoryController::class, 'index']);
 
     /*
     |--------------------------------------------------------------------------

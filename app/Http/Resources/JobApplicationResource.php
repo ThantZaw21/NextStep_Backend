@@ -29,6 +29,9 @@ class JobApplicationResource extends JsonResource
                         'id' => $this->job->company->id,
                         'name' => $this->job->company->name,
                         'industry' => $this->job->company->industry,
+                        'logo_url' => $this->job->company->logo?->file_path
+                            ? asset('storage/' . $this->job->company->logo->file_path)
+                            : null,
                     ] : null,
                 ];
             }),

@@ -107,7 +107,7 @@ class JobRepository extends BaseRepository implements JobInterface
     {
         return $this->model->newQuery()
             ->with([
-                'company',
+                'company.logo',
                 'category',
                 'jobType',
                 'employmentType',
@@ -171,7 +171,7 @@ class JobRepository extends BaseRepository implements JobInterface
     ): LengthAwarePaginator {
         return $this->getCompanyJobsQuery($companyId, $user)
             ->with([
-                'company',
+                'company.logo',
                 'category',
                 'jobType',
                 'employmentType',

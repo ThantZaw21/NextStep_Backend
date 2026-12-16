@@ -11,6 +11,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -173,5 +174,20 @@ class User extends Authenticatable implements MustVerifyEmail
     public function jobApplications(): HasMany
     {
         return $this->hasMany(JobApplication::class);
+    }
+
+    // A user can select multiple job categories.
+    public function jobCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            JobCategory::class,
+            'user_job_categories'
+        )->withTimestamps();
+    }
+
+    // A user can add multiple custom career interests.
+    public function customCareerInterests(): HasMany
+    {
+        return $this->hasMany(UserCustomCareerInterest::class);
     }
 }

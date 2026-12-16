@@ -30,6 +30,8 @@ use App\Contracts\JobInterface;
 use App\Repositories\JobRepository;
 use App\Contracts\JobCategoryInterface;
 use App\Repositories\JobCategoryRepository;
+use App\Contracts\IndustryInterface;
+use App\Repositories\IndustryRepository;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -52,7 +54,10 @@ class AppServiceProvider extends ServiceProvider
             JobCategoryInterface::class,
             JobCategoryRepository::class
         );
-
+        $this->app->bind(
+            IndustryInterface::class,
+            IndustryRepository::class
+        );
     }
 
     public function boot(): void

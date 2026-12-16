@@ -8,8 +8,8 @@ use App\Models\User;
 use App\Models\Education;
 use App\Models\Experience;
 use App\Models\Certification;
-use App\Models\MasterDataItem;
 use App\Models\Resume;
+use App\Models\JobCategory;
 use Illuminate\Database\Eloquent\Collection;
 
 class ProfileRepository extends BaseRepository
@@ -26,31 +26,26 @@ class ProfileRepository extends BaseRepository
     |--------------------------------------------------------------------------
     */
 
-    // Retrieve all education records belonging to the authenticated user.
     public function getEducations(User $user): Collection
     {
         return $user->educations()->latest()->get();
     }
 
-    // Create a new education record for the user.
     public function createEducation(User $user, array $data): Education
     {
         return $user->educations()->create($data);
     }
 
-    // Find an education record belonging to the specified user.
     public function findEducation(User $user, int $id): ?Education
     {
         return $user->educations()->find($id);
     }
 
-    // Update an existing education record.
     public function updateEducation(Education $education, array $data): bool
     {
         return $education->update($data);
     }
 
-    // Delete an existing education record.
     public function deleteEducation(Education $education): bool
     {
         return $education->delete();
@@ -62,31 +57,26 @@ class ProfileRepository extends BaseRepository
     |--------------------------------------------------------------------------
     */
 
-    // Retrieve all work experiences belonging to the user.
     public function getExperiences(User $user): Collection
     {
         return $user->experiences()->latest('start_date')->get();
     }
 
-    // Create a new work experience.
     public function createExperience(User $user, array $data): Experience
     {
         return $user->experiences()->create($data);
     }
 
-    // Find an experience belonging to the user.
     public function findExperience(User $user, int $id): ?Experience
     {
         return $user->experiences()->find($id);
     }
 
-    // Update an existing experience.
     public function updateExperience(Experience $experience, array $data): bool
     {
         return $experience->update($data);
     }
 
-    // Delete an existing experience.
     public function deleteExperience(Experience $experience): bool
     {
         return $experience->delete();
@@ -98,13 +88,11 @@ class ProfileRepository extends BaseRepository
     |--------------------------------------------------------------------------
     */
 
-    // Retrieve skills associated with the authenticated user.
     public function getUserSkills(User $user): Collection
     {
         return $user->skills()->orderBy('name')->get();
     }
 
-    // Find an existing skill or create it if it does not exist.
     public function findOrCreateSkill(
         string $name,
         ?string $category = null
@@ -115,8 +103,6 @@ class ProfileRepository extends BaseRepository
         );
     }
 
-    // Attach a skill to the user.
-    // If the user already has it, update its proficiency level.
     public function addUserSkill(
         User $user,
         Skill $skill,
@@ -129,13 +115,11 @@ class ProfileRepository extends BaseRepository
         ]);
     }
 
-    // Update the proficiency level of a user's skill.
     public function updateUserSkill(
         User $user,
         int $skillId,
         ?int $proficiencyLevelId
     ): bool {
-        // Check whether this skill belongs to the authenticated user.
         $skillExists = $user->skills()
             ->where('skills.id', $skillId)
             ->exists();
@@ -144,9 +128,6 @@ class ProfileRepository extends BaseRepository
             return false;
         }
 
-        // Update the pivot table.
-        // Zero affected rows does not necessarily mean failure:
-        // the proficiency level might already have the submitted value.
         $user->skills()->updateExistingPivot($skillId, [
             'proficiency_level_id' => $proficiencyLevelId,
         ]);
@@ -154,13 +135,11 @@ class ProfileRepository extends BaseRepository
         return true;
     }
 
-    // Remove the skill from the user without deleting the global skill.
     public function removeUserSkill(User $user, int $skillId): int
     {
         return $user->skills()->detach($skillId);
     }
 
-    // Get active proficiency levels, ordered by sort_order.
     public function getProficiencyLevels(): Collection
     {
         return CommonValue::query()
@@ -176,46 +155,69 @@ class ProfileRepository extends BaseRepository
     |--------------------------------------------------------------------------
     */
 
-    // Get active career-interest options from master data.
-    public function getCareerInterestOptions(): Collection
+    // Get the job categories selected by a user.
+    public function getUserJobCategories(User $user): Collection
     {
-        return MasterDataItem::query()
-            ->whereHas('category', function ($query) {
-                $query->where('key', 'career-interest');
-            })
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->get(['id', 'value', 'label']);
+        return $user->jobCategories()
+            ->with('industry')
+            ->orderBy('name')
+            ->get();
     }
 
-    // Get the career interests selected by a user.
-    public function getUserCareerInterests(User $user): Collection
+    // Synchronize the user's selected job categories.
+    public function syncJobCategories(User $user, array $categoryIds): void
     {
-        return $user->careerInterests()
-            ->where('master_data_items.is_active', true)
-            ->orderBy('master_data_items.sort_order')
-            ->get(['master_data_items.id', 'value', 'label']);
-    }
-
-    // Save the user's selected career interests.
-    public function syncCareerInterests(User $user, array $interestIds): void
-    {
-        $validIds = MasterDataItem::query()
-            ->whereHas('category', function ($query) {
-                $query->where('key', 'career-interest');
-            })
-            ->where('is_active', true)
-            ->whereIn('id', $interestIds)
+        $validIds = JobCategory::query()
+            ->whereIn('id', $categoryIds)
             ->pluck('id')
             ->all();
 
-        if (count($validIds) !== count(array_unique($interestIds))) {
+        if (count($validIds) !== count(array_unique($categoryIds))) {
             throw new \InvalidArgumentException(
-                'One or more selected career interests are invalid.'
+                'One or more selected job categories are invalid.'
             );
         }
 
-        $user->careerInterests()->sync($validIds);
+        $user->jobCategories()->sync($validIds);
+    }
+
+    // Get custom interests belonging to a user.
+    public function getUserCustomCareerInterests(User $user): Collection
+    {
+        return $user->customCareerInterests()
+            ->orderBy('name')
+            ->get();
+    }
+
+    // Synchronize the user's custom interests.
+    public function syncCustomCareerInterests(
+        User $user,
+        array $interests
+    ): void {
+        $normalized = collect($interests)
+            ->map(fn($name) => trim($name))
+            ->filter()
+            ->unique(fn($name) => mb_strtolower($name))
+            ->values();
+
+        // Remove all custom interests when the submitted list is empty.
+        if ($normalized->isEmpty()) {
+            $user->customCareerInterests()->delete();
+
+            return;
+        }
+
+        // Remove interests that are no longer selected.
+        $user->customCareerInterests()
+            ->whereNotIn('name', $normalized->all())
+            ->delete();
+
+        // Add new interests without creating duplicates.
+        foreach ($normalized as $name) {
+            $user->customCareerInterests()->firstOrCreate([
+                'name' => $name,
+            ]);
+        }
     }
 
     /*
@@ -224,7 +226,6 @@ class ProfileRepository extends BaseRepository
     |--------------------------------------------------------------------------
     */
 
-    // Get all certifications belonging to the user.
     public function getUserCertifications(User $user): Collection
     {
         return $user->certifications()
@@ -233,19 +234,16 @@ class ProfileRepository extends BaseRepository
             ->get();
     }
 
-    // Create a certification record.
     public function createCertification(User $user, array $data): Certification
     {
         return $user->certifications()->create($data);
     }
 
-    // Find a certification belonging to the specified user.
     public function findCertification(User $user, int $id): ?Certification
     {
         return $user->certifications()->find($id);
     }
 
-    // Update a certification.
     public function updateCertification(
         Certification $certification,
         array $data
@@ -253,7 +251,6 @@ class ProfileRepository extends BaseRepository
         return $certification->update($data);
     }
 
-    // Delete a certification record.
     public function deleteCertification(Certification $certification): bool
     {
         return $certification->delete();
@@ -265,19 +262,16 @@ class ProfileRepository extends BaseRepository
     |--------------------------------------------------------------------------
     */
 
-    // Retrieve all resumes belonging to the authenticated user.
     public function getUserResumes(User $user): Collection
     {
         return $user->resumes()->latest()->get();
     }
 
-    // Find a specific resume belonging to the authenticated user.
     public function findUserResume(User $user, int $resumeId): ?Resume
     {
         return $user->resumes()->find($resumeId);
     }
 
-    // Create a new resume record for the user.
     public function createResume(User $user, string $filePath): Resume
     {
         return $user->resumes()->create([
@@ -285,7 +279,6 @@ class ProfileRepository extends BaseRepository
         ]);
     }
 
-    // Delete a resume record.
     public function deleteResume(Resume $resume): bool
     {
         return $resume->delete();

@@ -25,6 +25,19 @@ class SavedJobController extends Controller
             $request->user()->id
         );
 
+        $savedJobs->each(function ($savedJob) {
+            $company = $savedJob->job?->company;
+
+            if ($company) {
+                $company->setAttribute(
+                    'logo_url',
+                    $company->logo?->file_path
+                        ? asset('storage/' . $company->logo->file_path)
+                        : null,
+                );
+            }
+        });
+
         return response()->json([
             'success' => true,
             'message' => 'Saved jobs retrieved successfully.',

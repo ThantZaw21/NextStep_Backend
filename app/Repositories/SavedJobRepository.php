@@ -19,7 +19,7 @@ class SavedJobRepository extends BaseRepository
     public function getByUser(int $userId): Collection
     {
         return $this->model->newQuery()
-            ->with(['job.company'])
+            ->with(['job.company.logo'])
             ->where('user_id', $userId)
             ->latest('created_at')
             ->get();

@@ -90,8 +90,8 @@ class CandidateController extends Controller
             ->findContactableCandidate($candidateId);
         $this->authorize('view', $candidate);
 
-        // Queue the recruitment email.
-        Mail::to($candidate->email)->queue(
+        // Send the recruitment email before acknowledging the contact request.
+        Mail::to($candidate->email)->send(
             new CandidateContactMail(
                 candidateName: $candidate->name,
                 recruiterName: $request->user()->name,
@@ -108,7 +108,7 @@ class CandidateController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Recruitment email has been queued and candidate notification has been created successfully.',
+            'message' => 'Recruitment email sent and candidate notification created successfully.',
         ]);
     }
 }

@@ -103,6 +103,19 @@ class JobController extends Controller
         // Get jobs and internships belonging to the authenticated user's company.
         $jobs = $this->jobService->getCompanyJobs($request->user());
 
+        $jobs->getCollection()->each(function ($job) {
+            $company = $job->company;
+
+            if ($company) {
+                $company->setAttribute(
+                    'logo_url',
+                    $company->logo?->file_path
+                        ? asset('storage/' . $company->logo->file_path)
+                        : null,
+                );
+            }
+        });
+
         return $this->apiResponse(
             $jobs,
             200,

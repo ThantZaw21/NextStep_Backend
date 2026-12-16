@@ -38,7 +38,7 @@ class ApplicationRepository extends BaseRepository
     {
         return $user->jobApplications()
             ->with([
-                'job.company',
+                'job.company.logo',
                 'status',
                 'resume',
                 'offer.salaryPeriod',
@@ -54,7 +54,7 @@ class ApplicationRepository extends BaseRepository
     ): ?JobApplication {
         return $user->jobApplications()
             ->with([
-                'job.company',
+                'job.company.logo',
                 'status',
                 'resume',
                 'offer.salaryPeriod',

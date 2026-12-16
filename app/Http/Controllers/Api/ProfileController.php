@@ -429,45 +429,56 @@ class ProfileController extends Controller
     }
 
 
+
     /*
     |--------------------------------------------------------------------------
     | Career Interests
     |--------------------------------------------------------------------------
     */
 
-    public function getCareerInterestOptions(): JsonResponse
-    {
-        $options = $this->profileService->getCareerInterestOptions();
-
-        return response()->json([
-            'success' => true,
-            'data' => $options,
-        ]);
-    }
-
+    // Retrieve the user's selected job categories and custom interests.
     public function getCareerInterests(Request $request): JsonResponse
     {
-        $interests = $this->profileService->getUserCareerInterests(
-            $request->user()
-        );
+        $user = $request->user();
+
+        $jobCategories = $this->profileService->getUserJobCategories($user);
+
+        $customInterests = $this->profileService
+            ->getUserCustomCareerInterests($user);
 
         return response()->json([
             'success' => true,
-            'data' => $interests,
+            'data' => [
+                'interests' => $jobCategories,
+                'custom_interests' => $customInterests,
+            ],
         ]);
     }
 
+    // Update the user's selected job categories and custom interests.
     public function updateCareerInterests(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'interest_ids' => ['present', 'array'],
-            'interest_ids.*' => ['required', 'integer', 'distinct', 'exists:master_data_items,id'],
+            'category_ids' => ['present', 'array'],
+            'category_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:job_categories,id',
+            ],
+            'custom_interests' => ['present', 'array'],
+            'custom_interests.*' => [
+                'required',
+                'string',
+                'max:100',
+            ],
         ]);
 
         try {
             $this->profileService->syncCareerInterests(
                 $request->user(),
-                $validated['interest_ids']
+                $validated['category_ids'],
+                $validated['custom_interests']
             );
 
             return response()->json([
@@ -481,6 +492,7 @@ class ProfileController extends Controller
             ], 422);
         }
     }
+
 
 
     /*

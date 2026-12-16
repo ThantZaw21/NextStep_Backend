@@ -177,31 +177,46 @@ class ProfileService
     }
 
 
+
     /*
     |--------------------------------------------------------------------------
     | Career Interests
     |--------------------------------------------------------------------------
     */
 
-    public function getCareerInterestOptions()
+    // Retrieve job categories selected by the user.
+    public function getUserJobCategories(User $user): Collection
     {
-        return $this->profileRepository->getCareerInterestOptions();
+        return $this->profileRepository->getUserJobCategories($user);
     }
 
-    public function getUserCareerInterests(User $user)
+    // Retrieve custom career interests belonging to the user.
+    public function getUserCustomCareerInterests(User $user): Collection
     {
-        return $this->profileRepository->getUserCareerInterests($user);
+        return $this->profileRepository->getUserCustomCareerInterests($user);
     }
 
-    public function syncCareerInterests(User $user, array $interestIds): void
-    {
-        DB::transaction(function () use ($user, $interestIds) {
-            $this->profileRepository->syncCareerInterests(
+    // Save selected job categories and custom interests.
+    public function syncCareerInterests(
+        User $user,
+        array $categoryIds,
+        array $customInterests
+    ): void {
+        DB::transaction(function () use ($user, $categoryIds, $customInterests) {
+            // Synchronize predefined job categories.
+            $this->profileRepository->syncJobCategories(
                 $user,
-                $interestIds
+                $categoryIds
+            );
+
+            // Synchronize user-specific custom interests.
+            $this->profileRepository->syncCustomCareerInterests(
+                $user,
+                $customInterests
             );
         });
     }
+
 
 
     /*
