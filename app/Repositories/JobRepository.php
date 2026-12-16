@@ -115,6 +115,7 @@ class JobRepository extends BaseRepository implements JobInterface
                 'experienceLevel',
                 'paymentType',
                 'paymentPeriod',
+                'jobRequirements',
             ])
             ->whereHas('status', function ($query) {
                 $query->where('category', 'job_status')
@@ -130,12 +131,8 @@ class JobRepository extends BaseRepository implements JobInterface
      * Owners see all company jobs.
      * Recruiters see only their assigned jobs.
      */
-    public function getCompanyJobs(
-        int $companyId,
-        User $user
-    ): LengthAwarePaginator {
-
-        // Get company-scoped role IDs.
+    private function getCompanyJobsQuery(int $companyId, User $user)
+    {
         $roles = Role::query()
             ->whereIn('name', ['owner', 'recruiter'])
             ->where('scope', 'company')
@@ -145,19 +142,16 @@ class JobRepository extends BaseRepository implements JobInterface
         $ownerRoleId = $roles->get('owner');
         $recruiterRoleId = $roles->get('recruiter');
 
-        // Get the user's role in this specific company.
         $companyRoleId = $user->companies()
             ->where('companies.id', $companyId)
             ->value('company_users.role_id');
 
-        // Determine access level.
         $isOwner = $ownerRoleId
             && (int) $companyRoleId === (int) $ownerRoleId;
 
         $isRecruiter = $recruiterRoleId
             && (int) $companyRoleId === (int) $recruiterRoleId;
 
-        // Reject users without an authorized company role.
         abort_unless(
             $isOwner || $isRecruiter,
             403,
@@ -165,6 +159,17 @@ class JobRepository extends BaseRepository implements JobInterface
         );
 
         return $this->model->newQuery()
+            ->where('company_id', $companyId)
+            ->when($isRecruiter, function ($query) use ($user) {
+                $query->where('assigned_recruiter_id', $user->id);
+            });
+    }
+
+    public function getCompanyJobs(
+        int $companyId,
+        User $user
+    ): LengthAwarePaginator {
+        return $this->getCompanyJobsQuery($companyId, $user)
             ->with([
                 'company',
                 'category',
@@ -178,18 +183,46 @@ class JobRepository extends BaseRepository implements JobInterface
                 'recruiter',
             ])
             ->withCount('applications')
-            ->where('company_id', $companyId)
-
-            // Recruiters only see their assigned posts.
-            ->when($isRecruiter, function ($query) use ($user) {
-                $query->where('assigned_recruiter_id', $user->id);
-            })
-
             ->latest()
             ->paginate(10)
             ->withQueryString();
     }
 
+    public function getCompanyJob(
+        int $jobId,
+        int $companyId,
+        User $user
+    ): ?Job {
+        return $this->getCompanyJobsQuery($companyId, $user)
+            ->with([
+                'category',
+                'jobType',
+                'employmentType',
+                'workType',
+                'experienceLevel',
+                'paymentType',
+                'paymentPeriod',
+                'status',
+            ])
+            ->find($jobId);
+    }
+
+    public function countCompanyJobs(int $companyId, User $user): int
+    {
+        $query = $this->getCompanyJobsQuery($companyId, $user);
+
+        return $query->count();
+    }
+
+    public function countActiveCompanyJobs(int $companyId, User $user): int
+    {
+        return $this->getCompanyJobsQuery($companyId, $user)
+            ->whereHas('status', function ($query) {
+                $query->where('category', 'job_status')
+                    ->where('value', 'published');
+            })
+            ->count();
+    }
 
     /**
      * Delete a job only if it belongs to the specified company.

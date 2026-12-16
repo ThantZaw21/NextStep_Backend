@@ -23,6 +23,13 @@ class JobResource extends JsonResource
             'vacancies' => $this->vacancies,
             'internship_duration' => $this->internship_duration,
             'student_eligibility' => $this->student_eligibility,
+            'learning_objectives' => $this->learning_objectives,
+            'responsibilities' => $this->responsibilities,
+            'qualifications' => $this->qualifications,
+            'job_requirements' => $this->whenLoaded(
+                'jobRequirements',
+                fn () => $this->jobRequirements->pluck('requirement')->values(),
+            ),
 
             // Salary information
             'salary' => [

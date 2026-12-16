@@ -31,6 +31,9 @@ class StoreJobRequest extends FormRequest
             'currency' => ['nullable', 'string', 'size:3'],
             'internship_duration' => ['nullable', 'string', 'max:255'],
             'student_eligibility' => ['nullable', 'string', 'max:1000'],
+            'learning_objectives' => ['nullable', 'string'],
+            'responsibilities' => ['nullable', 'string'],
+            'qualifications' => ['nullable', 'string'],
             'application_deadline' => ['nullable', 'date', 'after:today'],
             'action' => ['required', 'in:draft,published'],
         ];

@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\CommonValue;
 use App\Models\Job;
 
 class AdminPostRepository
@@ -54,5 +55,23 @@ class AdminPostRepository
                 'status_id',
                 'created_at',
             ]);
+    }
+
+    /**
+     * Update a post's job status.
+     */
+    public function updatePostStatus(int $postId, string $statusValue): Job
+    {
+        $status = CommonValue::query()
+            ->where('category', 'job_status')
+            ->where('value', $statusValue)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        $post = Job::findOrFail($postId);
+        $post->status_id = $status->id;
+        $post->save();
+
+        return $post->load('status');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Models\User;
+use App\Models\Role;
 
 class AdminUserRepository
 {
@@ -33,7 +34,10 @@ class AdminUserRepository
      */
     public function getAllUsers()
     {
-        return User::with('roles:id,name,guard_name')
+        $users = User::with([
+            'roles:id,name,guard_name',
+            'companies:id,name',
+        ])
             ->latest()
             ->get([
                 'id',
@@ -44,5 +48,35 @@ class AdminUserRepository
                 'is_active',
                 'created_at',
             ]);
+
+        $companyRoles = Role::where('scope', 'company')
+            ->pluck('name', 'id');
+
+        return $users->map(function ($user) use ($companyRoles) {
+            $company = $user->companies->first();
+
+            $user->display_role = $company
+                ? match ($companyRoles[$company->pivot->role_id] ?? null) {
+                    'owner' => 'Company Owner',
+                    'recruiter' => 'Recruiter',
+                    default => 'Company Member',
+                }
+                : ($user->roles->first()?->name ?? 'No Role');
+
+            return $user;
+        });
+    }
+
+
+    /**
+     * Update a user's active status.
+     */
+    public function updateUserStatus(int $userId, bool $isActive): User
+    {
+        $user = User::findOrFail($userId);
+        $user->is_active = $isActive;
+        $user->save();
+
+        return $user->fresh();
     }
 }

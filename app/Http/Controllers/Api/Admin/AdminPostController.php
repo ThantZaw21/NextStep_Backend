@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\AdminPostService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class AdminPostController extends Controller
 {
@@ -21,6 +23,32 @@ class AdminPostController extends Controller
             'success' => true,
             'message' => 'Posts retrieved successfully.',
             'data' => $this->service->getPostsData(),
+        ]);
+    }
+
+    public function updateStatus(Request $request, int $postId): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:draft,published'],
+        ]);
+
+        $post = $this->service->updatePostStatus(
+            $postId,
+            $validated['status']
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Post status updated successfully.',
+            'data' => [
+                'post' => [
+                    'id' => $post->id,
+                    'status' => [
+                        'label' => $post->status?->label,
+                        'value' => $post->status?->value,
+                    ],
+                ],
+            ],
         ]);
     }
 }

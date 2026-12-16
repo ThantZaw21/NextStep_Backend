@@ -83,6 +83,12 @@ class LoginRequest extends FormRequest
             throw new \LogicException('The web authentication provider must return an App\\Models\\User.');
         }
 
+        if (! $user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => 'Your account is suspended.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
 
         return $user;

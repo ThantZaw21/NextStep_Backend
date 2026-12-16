@@ -46,6 +46,24 @@ class NotificationRepository extends BaseRepository
             ->count();
     }
 
+
+    /**
+     * Get unread new-application notifications for a user.
+     */
+    public function getUnreadApplicationCount(int $userId): int
+    {
+        return $this->model->newQuery()
+            ->where('user_id', $userId)
+            ->where('is_read', false)
+            ->where('related_table', 'job_applications')
+            ->whereHas('notificationType', function ($query) {
+                $query->where('category', 'notification_type')
+                    ->where('value', 'new_application');
+            })
+            ->count();
+    }
+
+
     /**
      * Mark a specific user's notification as read.
      */

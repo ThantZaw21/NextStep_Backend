@@ -20,6 +20,7 @@ class Company extends BaseModel
         'phone',
         'website',
         'industry',
+        'is_active',
         'company_size',
         'founded_year',
         'facebook_url',
@@ -31,6 +32,7 @@ class Company extends BaseModel
     {
         return [
             'founded_year' => 'integer',
+            'is_active' => 'boolean',
         ];
     }
 

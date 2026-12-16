@@ -71,6 +71,11 @@ class OAuthController extends Controller
         $user = User::where('email', $providerUser->email)->first();
 
         if ($user) {
+            if (! $user->is_active) {
+                return redirect()->route('login')
+                    ->withErrors(['email' => 'Your account is suspended.']);
+            }
+
             $action = 'login';
         } else {
             // New user → register

@@ -101,8 +101,9 @@ class ApplicationService
             ]);
         }
 
+
         return DB::transaction(function () use ($user, $job, $data, $resumeId, $submittedStatus) {
-            return $this->applicationRepository->createApplication([
+            $application = $this->applicationRepository->createApplication([
                 'application_reference' => 'APP-' . strtoupper(Str::random(12)),
                 'job_id' => $job->id,
                 'user_id' => $user->id,
@@ -111,7 +112,12 @@ class ApplicationService
                 'status_id' => $submittedStatus->id,
                 'applied_at' => now(),
             ]);
+
+            $this->notificationService->notifyCompanyNewApplication($application);
+
+            return $application;
         });
+
     }
 
     // Retrieve all applications submitted by the user.
@@ -138,6 +144,28 @@ class ApplicationService
 
         return $this->applicationRepository
             ->getCompanyShortlistedApplications($company->id, $user);
+    }
+
+    // Count all applications for the user's company.
+    public function countCompanyApplications(User $user): int
+    {
+        $company = $user->companies()->firstOrFail();
+
+        return $this->applicationRepository->countCompanyApplications(
+            $company->id,
+            $user
+        );
+    }
+
+    // Count shortlisted applications for the user's company.
+    public function countCompanyShortlistedApplications(User $user): int
+    {
+        $company = $user->companies()->firstOrFail();
+
+        return $this->applicationRepository->countCompanyShortlistedApplications(
+            $company->id,
+            $user
+        );
     }
 
     // Retrieve one applicant's details for the user's company.

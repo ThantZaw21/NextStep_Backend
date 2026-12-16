@@ -27,8 +27,29 @@ class AdminCompanyRepository
      */
     public function getAllCompanies()
     {
-        return Company::with('address')
+        return Company::with(['address', 'logo'])
             ->latest()
-            ->get();
+            ->get()
+            ->map(function (Company $company) {
+                $company->logo_url = $company->logo?->file_path
+                    ? asset('storage/' . $company->logo->file_path)
+                    : null;
+
+                return $company;
+            });
+    }
+
+    /**
+     * Update company active status.
+     */
+    public function updateCompanyStatus(int $companyId, bool $isActive): Company
+    {
+        $company = Company::findOrFail($companyId);
+
+        $company->update([
+            'is_active' => $isActive,
+        ]);
+
+        return $company->fresh();
     }
 }

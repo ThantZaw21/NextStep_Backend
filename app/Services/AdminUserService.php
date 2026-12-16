@@ -21,4 +21,12 @@ class AdminUserService
             'users' => $this->repository->getAllUsers(),
         ];
     }
+
+    /**
+     * Update a user's active status.
+     */
+    public function updateUserStatus(int $userId, bool $isActive)
+    {
+        return $this->repository->updateUserStatus($userId, $isActive);
+    }
 }

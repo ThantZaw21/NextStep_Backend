@@ -28,6 +28,9 @@ class Job extends BaseModel
         'currency',
         'internship_duration',
         'student_eligibility',
+        'learning_objectives',
+        'responsibilities',
+        'qualifications',
         'application_deadline',
         'status_id',
     ];
@@ -98,5 +101,10 @@ class Job extends BaseModel
     public function applications(): HasMany
     {
         return $this->hasMany(JobApplication::class);
+    }
+
+    public function jobRequirements(): HasMany
+    {
+        return $this->hasMany(JobRequirement::class);
     }
 }

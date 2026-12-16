@@ -8,6 +8,7 @@ use App\Models\Interview;
 use App\Models\JobApplication;
 use App\Repositories\NotificationRepository;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Models\Role;
 
 class NotificationService
 {
@@ -136,6 +137,64 @@ class NotificationService
         ]);
     }
 
+
+    /**
+     * Notify company members when a new job application is submitted.
+     */
+
+    public function notifyCompanyNewApplication(JobApplication $application): void
+    {
+        $application->loadMissing(['user', 'job.company.users']);
+
+        $job = $application->job;
+        $company = $job?->company;
+
+        if (!$company) {
+            return;
+        }
+
+        $roles = Role::query()
+            ->whereIn('name', ['owner', 'recruiter'])
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->pluck('id', 'name');
+
+        $ownerRoleId = $roles->get('owner');
+        $recruiterRoleId = $roles->get('recruiter');
+
+        $recipients = $company->users->filter(function ($member) use ($ownerRoleId, $recruiterRoleId, $job) {
+            $roleId = (int) $member->pivot->role_id;
+
+            $isOwner = $ownerRoleId
+                && $roleId === (int) $ownerRoleId;
+
+            $isAssignedRecruiter = $recruiterRoleId
+                && $roleId === (int) $recruiterRoleId
+                && (int) $member->id === (int) $job->assigned_recruiter_id;
+
+            return $isOwner || $isAssignedRecruiter;
+        });
+
+        $notificationTypeId = $this->notificationTypeId(
+            'new_application',
+            'New Job Application',
+            1
+        );
+
+        foreach ($recipients as $recipient) {
+            $this->notificationRepository->create([
+                'user_id' => $recipient->id,
+                'notification_type_id' => $notificationTypeId,
+                'related_table' => 'job_applications',
+                'related_record_id' => $application->id,
+                'title' => 'New job application',
+                'message' => ($application->user?->name ?? 'A candidate')
+                    . " applied for {$job->title}.",
+                'is_read' => false,
+            ]);
+        }
+    }
+
     private function notificationTypeId(
         string $value,
         string $label,
@@ -165,6 +224,12 @@ class NotificationService
     public function getUnreadCount(int $userId): int
     {
         return $this->notificationRepository->getUnreadCount($userId);
+    }
+
+    public function getUnreadApplicationCount(int $userId): int
+    {
+        return $this->notificationRepository
+            ->getUnreadApplicationCount($userId);
     }
 
     /**

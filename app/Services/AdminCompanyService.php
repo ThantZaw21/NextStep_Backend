@@ -18,4 +18,12 @@ class AdminCompanyService
             'companies' => $this->repository->getAllCompanies(),
         ];
     }
+
+    /**
+     * Update company active status.
+     */
+    public function updateCompanyStatus(int $companyId, bool $isActive)
+    {
+        return $this->repository->updateCompanyStatus($companyId, $isActive);
+    }
 }

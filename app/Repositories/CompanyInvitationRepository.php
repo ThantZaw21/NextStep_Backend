@@ -32,7 +32,7 @@ class CompanyInvitationRepository extends BaseRepository
             ->where('email', $email)
             ->whereNull('accepted_at')
             ->whereNull('revoked_at')
-            ->where('expires_at', '>', now())
+            ->whereRaw('expires_at > CURRENT_TIMESTAMP')
             ->first();
     }
 
@@ -46,7 +46,7 @@ class CompanyInvitationRepository extends BaseRepository
             ->where('company_id', $companyId)
             ->whereNull('accepted_at')
             ->whereNull('revoked_at')
-            ->where('expires_at', '>', now())
+            ->whereRaw('expires_at > CURRENT_TIMESTAMP')
             ->with(['inviter:id,first_name,last_name'])
             ->latest()
             ->get([
@@ -73,6 +73,17 @@ class CompanyInvitationRepository extends BaseRepository
             ->where('token_hash', $tokenHash)
             ->lockForUpdate()
             ->first();
+    }
+
+    /**
+     * Check expiry using the same database clock as the TIMESTAMP column.
+     */
+    public function isExpired(CompanyInvitation $invitation): bool
+    {
+        return $this->model->newQuery()
+            ->whereKey($invitation->getKey())
+            ->whereRaw('expires_at <= CURRENT_TIMESTAMP')
+            ->exists();
     }
 
     /**

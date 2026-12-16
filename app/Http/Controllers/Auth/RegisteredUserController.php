@@ -33,7 +33,7 @@ class RegisteredUserController extends Controller
 
     public function storeWeb(RegisterRequest $request): RedirectResponse
     {
-        if (! ReCaptcha::verify($request->input('recaptcha_token'), 'register')) {
+        if (!ReCaptcha::verify($request->input('recaptcha_token'), 'register')) {
             return back()->withInput($request->only('name', 'email'))
                 ->withErrors([
                     'recaptcha_token' => 'Security verification failed. Please try again.',
@@ -56,17 +56,27 @@ class RegisteredUserController extends Controller
             ->with('status', 'We sent a verification code to your email.');
     }
 
-    /** Start a React client registration and return JSON instead of redirecting. */
+    /**
+     * Start a React client registration and return JSON instead of redirecting.
+     */
     public function registerFrontend(Request $request): JsonResponse
     {
         $validated = validator($request->all(), [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'account_type' => [
+                'sometimes',
+                'required',
+                'string',
+                'in:company,job_seeker',
+            ],
         ])->validate();
 
-        if ($request->filled('recaptcha_token')
-            && ! ReCaptcha::verify($request->input('recaptcha_token'), 'register')) {
+        if (
+            $request->filled('recaptcha_token')
+            && !ReCaptcha::verify($request->input('recaptcha_token'), 'register')
+        ) {
             return response()->json([
                 'success' => false,
                 'message' => 'Security verification failed',
@@ -74,6 +84,7 @@ class RegisteredUserController extends Controller
         }
 
         $email = strtolower(trim($validated['email']));
+
         $this->registrationService->storeWebPendingRegistration([
             ...$validated,
             'email' => $email,
@@ -88,36 +99,41 @@ class RegisteredUserController extends Controller
 
     public function resendFrontendCode(Request $request): JsonResponse
     {
-        $validated = $request->validate(['email' => ['required', 'email']]);
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
 
-        if (! $this->registrationService->resendWebCode($validated['email'])) {
+        if (!$this->registrationService->resendWebCode($validated['email'])) {
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot resend a verification code now. Try again later.',
             ], 429);
         }
 
-        return response()->json(['success' => true, 'message' => 'Verification code resent.']);
+        return response()->json([
+            'success' => true,
+            'message' => 'Verification code resent.',
+        ]);
     }
 
     /**
-     * ✅ Register user (API)
+     * Register user (API).
      */
     public function register(RegisterUserRequest $request): JsonResponse
     {
         $validated = $request->validated();
 
-        if (! ReCaptcha::verify($request->input('recaptcha_token'), 'register')) {
+        if (!ReCaptcha::verify($request->input('recaptcha_token'), 'register')) {
             return response()->json([
                 'success' => false,
                 'message' => 'Security verification failed',
             ], 422);
         }
 
-        // hash password
+        // Hash password.
         $validated['password'] = bcrypt($validated['password']);
 
-        // store temp user + send OTP
+        // Store temporary user and send OTP.
         $this->registrationService->storeTempUser(
             $validated,
             $request->file('image')
@@ -131,7 +147,7 @@ class RegisteredUserController extends Controller
     }
 
     /**
-     * ✅ Resend OTP (API)
+     * Resend OTP (API).
      */
     public function resendCode(Request $request): JsonResponse
     {
@@ -141,7 +157,7 @@ class RegisteredUserController extends Controller
 
         $code = $this->registrationService->resendCode($request->email);
 
-        if (! $code) {
+        if (!$code) {
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot resend OTP now. Try later.',

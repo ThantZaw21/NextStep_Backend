@@ -11,12 +11,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use App\Services\JobService;
+use App\Services\ApplicationService;
+use App\Services\InterviewService;
 class CompanyService extends Common
 {
     protected $company;
 
-    public function __construct(CompanyInterface $company)
-    {
+    public function __construct(
+        CompanyInterface $company,
+        protected JobService $jobService,
+        protected ApplicationService $applicationService,
+        protected InterviewService $interviewService
+    ) {
         parent::__construct($company);
 
         $this->company = $company;
@@ -105,6 +112,18 @@ class CompanyService extends Common
     public function getUserCompanies(User $user)
     {
         return $this->company->getUserCompanies($user);
+    }
+
+    public function getCompanyOverview(User $user): array
+    {
+        return [
+            'stats' => [
+                'active_jobs' => $this->jobService->countActiveCompanyJobs($user),
+                'total_applicants' => $this->applicationService->countCompanyApplications($user),
+                'shortlisted_applicants' => $this->applicationService->countCompanyShortlistedApplications($user),
+                'scheduled_interviews' => $this->interviewService->countScheduledCompanyInterviews($user),
+            ],
+        ];
     }
 
     public function getCompanyRecruiters(int $companyId, User $user)

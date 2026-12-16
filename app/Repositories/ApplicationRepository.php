@@ -325,4 +325,25 @@ class ApplicationRepository extends BaseRepository
             })
             ->pluck('id');
     }
+
+    public function countCompanyApplications(int $companyId, User $user): int
+    {
+        // Reuse the existing company application IDs and permission checks.
+        return $this->getCompanyApplicationIds($companyId, $user)->count();
+    }
+
+    public function countCompanyShortlistedApplications(
+        int $companyId,
+        User $user
+    ): int {
+        return $this->model->newQuery()
+            ->whereIn(
+                'id',
+                $this->getCompanyApplicationIds($companyId, $user)
+            )
+            ->whereHas('status', function ($query) {
+                $query->where('value', 'shortlisted');
+            })
+            ->count();
+    }
 }

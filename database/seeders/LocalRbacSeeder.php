@@ -18,10 +18,12 @@ class LocalRbacSeeder extends Seeder
      */
     private const STARTER_PERMISSIONS = [
         'manage users',
+        'manage posts',
         'manage roles',
         'manage permissions',
         'manage master data',
         'manage system permissions',
+        'manage companies',
     ];
 
     public function run(): void

@@ -34,22 +34,19 @@ use App\Http\Resources\UserResource;
 use App\Http\Controllers\Api\ApplicationController;
 use App\Http\Controllers\Api\CompanyInvitationController;
 use App\Http\Controllers\Api\SavedJobController;
-
 use App\Http\Controllers\Api\NotificationController;
-
 use App\Http\Controllers\Api\InterviewController;
-use App\Http\Controllers\Api\Admin\AdminDashboardController;
 
+use App\Http\Controllers\Api\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\Admin\AdminCompanyController;
 use App\Http\Controllers\Api\Admin\AdminUserController;
-
 use App\Http\Controllers\Api\Admin\AdminPostController;
+
+
 /*
 |--------------------------------------------------------------------------
 | 1. AUTHENTICATION ROUTES
 |--------------------------------------------------------------------------
-| Guest authentication routes.
-| No authentication token is required.
 */
 
 Route::middleware('guest')->prefix('auth')->group(function () {
@@ -84,7 +81,6 @@ Route::middleware('guest')->prefix('auth')->group(function () {
 |--------------------------------------------------------------------------
 | 2. PUBLIC APIs - JOB SEEKER / VISITOR
 |--------------------------------------------------------------------------
-| Public data accessible without authentication.
 */
 
 // Location data
@@ -96,17 +92,18 @@ Route::prefix('v1/locations')->controller(LocationController::class)->group(func
     Route::get('wards/{townshipId}', 'wards');
 });
 
-// Job discovery
+// Public job discovery
 Route::prefix('v1/jobs')->controller(JobController::class)->group(function () {
     Route::get('/', 'getPublishedJobs');
     Route::get('{id}', 'getPublishedJobById')->whereNumber('id');
+
     Route::get(
         'company/{companyId}',
         'getPublishedCompanyJobs'
     )->whereNumber('companyId');
 });
 
-// Company discovery
+// Public company discovery
 Route::prefix('v1/public/companies')->controller(CompanyController::class)->group(function () {
     Route::get('/', 'publicIndex');
     Route::get('{companyId}', 'publicShow')->whereNumber('companyId');
@@ -117,10 +114,9 @@ Route::prefix('v1/public/companies')->controller(CompanyController::class)->grou
 |--------------------------------------------------------------------------
 | 3. SEEKER PROFILE APIs
 |--------------------------------------------------------------------------
-| Requires authentication.
 */
 
-Route::middleware('auth:api')->group(function () {
+Route::middleware(['auth:api', 'user.active'])->group(function () {
 
     // Basic profile
     Route::get('/v1/profile', [ProfileController::class, 'getProfile']);
@@ -157,7 +153,8 @@ Route::middleware('auth:api')->group(function () {
         ->group(function () {
             Route::post('/jobs/{job}', 'apply');
             Route::get('/my-applications', 'myApplications');
-            Route::patch('/{applicationId}/offer-response', 'respondToOffer')->whereNumber('applicationId');
+            Route::patch('/{applicationId}/offer-response', 'respondToOffer')
+                ->whereNumber('applicationId');
             Route::get('/{applicationId}', 'applicationDetails');
         });
 });
@@ -167,10 +164,9 @@ Route::middleware('auth:api')->group(function () {
 |--------------------------------------------------------------------------
 | 4. CAREER PROFILE, CERTIFICATIONS AND RESUMES
 |--------------------------------------------------------------------------
-| Requires authentication.
 */
 
-Route::middleware('auth:api')->prefix('v1/profile')->group(function () {
+Route::middleware(['auth:api', 'user.active'])->prefix('v1/profile')->group(function () {
 
     // Career interests
     Route::get('/career-interests/options', [ProfileController::class, 'getCareerInterestOptions']);
@@ -196,10 +192,9 @@ Route::middleware('auth:api')->prefix('v1/profile')->group(function () {
 |--------------------------------------------------------------------------
 | 5. PROTECTED AUTHENTICATION ROUTES
 |--------------------------------------------------------------------------
-| Authentication token and ACL middleware required.
 */
 
-Route::middleware(['auth:api', 'acl'])->prefix('v1')->group(function () {
+Route::middleware(['auth:api', 'user.active', 'acl'])->prefix('v1')->group(function () {
 
     // Email verification
     Route::get('verify-email', EmailVerificationPromptController::class);
@@ -226,11 +221,9 @@ Route::middleware(['auth:api', 'acl'])->prefix('v1')->group(function () {
 |--------------------------------------------------------------------------
 | 6. BASECODE API MODULES
 |--------------------------------------------------------------------------
-| Reusable application functionality.
-| Requires authentication.
 */
 
-Route::middleware('auth:api')->prefix('v1')->group(function () {
+Route::middleware(['auth:api', 'user.active'])->prefix('v1')->group(function () {
 
     // Current authenticated user
     Route::get('me', function (Request $request) {
@@ -264,183 +257,255 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
 |--------------------------------------------------------------------------
 | 7. NEXTSTEP API MODULES
 |--------------------------------------------------------------------------
-| Project-specific functionality.
-| Requires authentication.
 */
 
-Route::middleware('auth:api')->prefix('v1')->group(function () {
+Route::middleware(['auth:api', 'user.active'])->prefix('v1')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | COMPANY MODULE
+    | COMPANY REGISTRATION
     |--------------------------------------------------------------------------
+    | Accessible without company suspension checks.
     */
 
-    // Company registration
     Route::post('companies/register', [CompanyController::class, 'register']);
 
-    // Companies belonging to the authenticated user
-    Route::get('companies', [CompanyController::class, 'index']);
-
-    // Update company profile
-    Route::put('companies/{companyId}', [CompanyController::class, 'updateCompanyProfile'])
-        ->whereNumber('companyId');
-
-    Route::post(
-        'companies/{companyId}/logo',
-        [CompanyController::class, 'uploadLogo']
-    )->whereNumber('companyId');
-
-    // Company recruiters
-    Route::get('companies/{companyId}/recruiters', [CompanyController::class, 'recruiters']);
-    Route::get(
-        'companies/{companyId}/recruiters/{recruiterId}/photo',
-        [CompanyController::class, 'recruiterPhoto']
-    )->whereNumber('companyId')->whereNumber('recruiterId');
-
-    Route::get(
-        'companies/{company}/invitations/pending',
-        [CompanyInvitationController::class, 'pending']
-    );
-
-    Route::delete(
-        'companies/{companyId}/recruiters/{recruiterId}',
-        [CompanyController::class, 'removeRecruiter']
-    );
-
-    // Company invitations
-    Route::post(
-        'companies/{company}/invitations',
-        [CompanyInvitationController::class, 'invite']
-    )->middleware('verified');
-
-    // Accept a company recruiter invitation
     Route::post(
         'companies/invitations/accept',
         [CompanyInvitationController::class, 'accept']
     )->middleware('verified');
 
-    Route::get(
-        'company/shortlisted-applicants',
-        [ApplicationController::class, 'shortlistedApplicants']
-    );
+    /*
+    |--------------------------------------------------------------------------
+    | COMPANY WORKSPACE
+    |--------------------------------------------------------------------------
+    | Only company-side routes are protected.
+    */
 
+    Route::middleware('company.active')->group(function () {
+
+        // Companies belonging to the authenticated user
+        Route::get('companies', [CompanyController::class, 'index']);
+
+        // Company dashboard overview
+        Route::get('company/overview', [CompanyController::class, 'overview']);
+
+        // Update company profile
+        Route::put('companies/{companyId}', [
+            CompanyController::class,
+            'updateCompanyProfile'
+        ])->whereNumber('companyId');
+
+        // Company logo
+        Route::post('companies/{companyId}/logo', [
+            CompanyController::class,
+            'uploadLogo'
+        ])->whereNumber('companyId');
+
+        // Company recruiters
+        Route::get('companies/{companyId}/recruiters', [
+            CompanyController::class,
+            'recruiters'
+        ])->whereNumber('companyId');
+
+        Route::get(
+            'companies/{companyId}/recruiters/{recruiterId}/photo',
+            [CompanyController::class, 'recruiterPhoto']
+        )->whereNumber('companyId')->whereNumber('recruiterId');
+
+        Route::delete(
+            'companies/{companyId}/recruiters/{recruiterId}',
+            [CompanyController::class, 'removeRecruiter']
+        )->whereNumber('companyId')->whereNumber('recruiterId');
+
+        // Company invitations
+        Route::get(
+            'companies/{company}/invitations/pending',
+            [CompanyInvitationController::class, 'pending']
+        );
+
+        Route::post(
+            'companies/{company}/invitations',
+            [CompanyInvitationController::class, 'invite']
+        )->middleware('verified');
+
+        // Shortlisted applicants
+        Route::get(
+            'company/shortlisted-applicants',
+            [ApplicationController::class, 'shortlistedApplicants']
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | JOB MANAGEMENT
+        |--------------------------------------------------------------------------
+        */
+
+        Route::post('jobs', [JobController::class, 'create']);
+
+        Route::get('company/jobs', [
+            JobController::class,
+            'getCompanyJobs'
+        ]);
+
+        Route::get('company/jobs/{id}', [
+            JobController::class,
+            'getCompanyJob'
+        ])->whereNumber('id');
+
+        Route::put('company/jobs/{id}', [
+            JobController::class,
+            'updateCompanyJob'
+        ])->whereNumber('id');
+
+        Route::delete('company/jobs/{id}', [
+            JobController::class,
+            'deleteCompanyJob'
+        ])->whereNumber('id');
+
+        /*
+        |--------------------------------------------------------------------------
+        | APPLICATION MANAGEMENT
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('company/applicants', [
+            ApplicationController::class,
+            'companyApplicants'
+        ]);
+
+        Route::get('company/applicants/{applicationId}', [
+            ApplicationController::class,
+            'companyApplicantDetails'
+        ])->whereNumber('applicationId');
+
+        Route::get('company/applicants/{applicationId}/photo', [
+            ApplicationController::class,
+            'companyApplicantPhoto'
+        ])->whereNumber('applicationId');
+
+        Route::get('company/applicants/{applicationId}/resume', [
+            ApplicationController::class,
+            'downloadApplicantResume'
+        ])->whereNumber('applicationId');
+
+        Route::post('company/applicants/{applicationId}/shortlist', [
+            ApplicationController::class,
+            'shortlistApplicant'
+        ])->whereNumber('applicationId');
+
+        Route::post('company/applicants/{applicationId}/offer', [
+            ApplicationController::class,
+            'sendOffer'
+        ])->whereNumber('applicationId');
+
+        Route::post('company/applicants/{applicationId}/reject', [
+            ApplicationController::class,
+            'rejectApplicant'
+        ])->whereNumber('applicationId');
+
+        Route::patch('company/applicants/{applicationId}/status', [
+            ApplicationController::class,
+            'updateApplicantStatus'
+        ])->whereNumber('applicationId');
+
+        /*
+        |--------------------------------------------------------------------------
+        | COMPANY INTERVIEWS
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('company/interview-types', [
+            InterviewController::class,
+            'types'
+        ]);
+
+        Route::get('company/interviews', [
+            InterviewController::class,
+            'companyInterviews'
+        ]);
+
+        Route::prefix('company/applicants/{applicationId}/interviews')
+            ->whereNumber('applicationId')
+            ->group(function () {
+
+                Route::post('/', [
+                    InterviewController::class,
+                    'schedule'
+                ]);
+
+                Route::get('/', [
+                    InterviewController::class,
+                    'listInterviews'
+                ]);
+
+                Route::patch('/{interviewId}', [
+                    InterviewController::class,
+                    'reschedule'
+                ])->whereNumber('interviewId');
+
+                Route::patch('/{interviewId}/cancel', [
+                    InterviewController::class,
+                    'cancel'
+                ])->whereNumber('interviewId');
+            });
+
+        /*
+        |--------------------------------------------------------------------------
+        | CANDIDATE DISCOVERY FOR COMPANIES
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('company/candidates', [
+            CandidateController::class,
+            'index'
+        ]);
+
+        Route::get('company/candidates/{candidateId}', [
+            CandidateController::class,
+            'show'
+        ])->whereNumber('candidateId');
+
+        Route::get('company/candidates/{candidateId}/photo', [
+            CandidateController::class,
+            'photo'
+        ])->whereNumber('candidateId');
+
+        Route::get(
+            'company/candidates/{candidateId}/resumes/{resumeId}/download',
+            [CandidateController::class, 'downloadResume']
+        )->whereNumber('candidateId')->whereNumber('resumeId');
+
+        Route::post('company/candidates/{candidateId}/contact', [
+            CandidateController::class,
+            'contact'
+        ])->whereNumber('candidateId');
+    });
 
     /*
     |--------------------------------------------------------------------------
-    | JOB MANAGEMENT MODULE
+    | JOB CATEGORIES AND OPTIONS
     |--------------------------------------------------------------------------
+    | Shared form data.
     */
 
-    // Job creation
-    Route::post('jobs', [JobController::class, 'create']);
-
-    // Job categories and options
     Route::get('job-categories', [JobCategoryController::class, 'index']);
     Route::get('job-options', [JobOptionController::class, 'index']);
 
-    // Company job management
-    Route::get('company/jobs', [JobController::class, 'getCompanyJobs']);
-
-    // Update company job
-    Route::put(
-        'company/jobs/{id}',
-        [JobController::class, 'updateCompanyJob']
-    )->whereNumber('id');
-
-    // Delete company job
-    Route::delete('company/jobs/{id}', [JobController::class, 'deleteCompanyJob'])
-        ->whereNumber('id');
-
-
     /*
     |--------------------------------------------------------------------------
-    | APPLICATION MANAGEMENT MODULE
+    | CANDIDATE INTERVIEWS
     |--------------------------------------------------------------------------
     */
 
-    // Company applicants
-    Route::get('company/applicants', [ApplicationController::class, 'companyApplicants']);
-
-    Route::get(
-        'company/applicants/{applicationId}',
-        [ApplicationController::class, 'companyApplicantDetails']
-    );
-
-    Route::get(
-        'company/applicants/{applicationId}/photo',
-        [ApplicationController::class, 'companyApplicantPhoto']
-    );
-
-    Route::get(
-        'company/applicants/{applicationId}/resume',
-        [ApplicationController::class, 'downloadApplicantResume']
-    );
-
-    // Shortlist an applicant for further recruitment consideration.
-    Route::post(
-        'company/applicants/{applicationId}/shortlist',
-        [ApplicationController::class, 'shortlistApplicant']
-    )->whereNumber('applicationId');
-
-    // Send a formal job offer to an applicant.
-    Route::post(
-        'company/applicants/{applicationId}/offer',
-        [ApplicationController::class, 'sendOffer']
-    )->whereNumber('applicationId');
-
-    Route::post(
-        'company/applicants/{applicationId}/reject',
-        [ApplicationController::class, 'rejectApplicant']
-    );
-
-    Route::patch(
-        'company/applicants/{applicationId}/status',
-        [ApplicationController::class, 'updateApplicantStatus']
-    )->whereNumber('applicationId');
-
-    // Company Applicant Interviews
-    Route::get('company/interview-types', [InterviewController::class, 'types']);
-
-    // Retrieve all company interviews
-    Route::get(
-        'company/interviews',
-        [InterviewController::class, 'companyInterviews']
-    );
-
-    Route::prefix('company/applicants/{applicationId}/interviews')
-        ->whereNumber('applicationId')
-        ->group(function () {
-
-            // Schedule an interview
-            Route::post('/', [InterviewController::class, 'schedule']);
-
-            // Retrieve interview history
-            Route::get('/', [InterviewController::class, 'listInterviews']);
-
-            // Reschedule an existing interview
-            Route::patch('/{interviewId}', [
-                InterviewController::class,
-                'reschedule'
-            ])->whereNumber('interviewId');
-
-            // Cancel a scheduled interview.
-            Route::patch('/{interviewId}/cancel', [
-                InterviewController::class,
-                'cancel'
-            ])->whereNumber('interviewId');
-
-        });
-
-    // Candidate Interviews
-    Route::get(
-        'candidate/interviews',
-        [InterviewController::class, 'myInterviews']
-    );
+    Route::get('candidate/interviews', [
+        InterviewController::class,
+        'myInterviews'
+    ]);
 
     /*
     |--------------------------------------------------------------------------
-    | SAVED JOBS MODULE
+    | SAVED JOBS
     |--------------------------------------------------------------------------
     */
 
@@ -453,63 +518,22 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
             Route::get('/{jobId}/check', 'check')->whereNumber('jobId');
         });
 
-
     /*
     |--------------------------------------------------------------------------
-    | CANDIDATE DISCOVERY MODULE
+    | NOTIFICATIONS
     |--------------------------------------------------------------------------
     */
-
-    // Candidates available to companies
-    Route::get('company/candidates', [CandidateController::class, 'index']);
-    Route::get(
-        'company/candidates/{candidateId}',
-        [CandidateController::class, 'show']
-    )->whereNumber('candidateId');
-    Route::get(
-        'company/candidates/{candidateId}/photo',
-        [CandidateController::class, 'photo']
-    )->whereNumber('candidateId');
-    Route::get(
-        'company/candidates/{candidateId}/resumes/{resumeId}/download',
-        [CandidateController::class, 'downloadResume']
-    )->whereNumber('candidateId')->whereNumber('resumeId');
-
-    // Send a predefined recruitment contact email to a candidate
-    Route::post(
-        'company/candidates/{candidateId}/contact',
-        [CandidateController::class, 'contact']
-    )->whereNumber('candidateId');
-
-    /*
-|--------------------------------------------------------------------------
-| NOTIFICATION MODULE
-|--------------------------------------------------------------------------
-*/
 
     Route::prefix('notifications')
         ->controller(NotificationController::class)
         ->group(function () {
-
-            // Retrieve authenticated user's notifications.
             Route::get('/', 'getNotifications');
-
-            // Get unread notification count.
             Route::get('/unread-count', 'unreadCount');
-
-            // Mark one notification as read.
+            Route::get('/unread-applications-count', 'unreadApplicationCount');
             Route::patch('/{notificationId}/read', 'markAsRead')
                 ->whereNumber('notificationId');
-
-            // Mark all notifications as read.
             Route::patch('/read-all', 'markAllAsRead');
         });
-
-    /*
-|--------------------------------------------------------------------------
-| ADMIN MODULE
-|--------------------------------------------------------------------------
-*/
 
     /*
     |--------------------------------------------------------------------------
@@ -517,18 +541,51 @@ Route::middleware('auth:api')->prefix('v1')->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware(['auth:api', 'permission:view admin dashboard'])
+    Route::middleware('permission:view admin dashboard')
         ->prefix('admin')
         ->group(function () {
-            Route::get('/dashboard', [AdminDashboardController::class, 'index']);
 
-            Route::get('/companies', [AdminCompanyController::class, 'index']);
+            Route::get('/dashboard', [
+                AdminDashboardController::class,
+                'index'
+            ]);
 
-            Route::get('/users', [AdminUserController::class, 'index']);
+            Route::get('/companies', [
+                AdminCompanyController::class,
+                'index'
+            ]);
 
-            Route::get('/posts', [AdminPostController::class, 'index']);
+            Route::patch('/companies/{companyId}/status', [
+                AdminCompanyController::class,
+                'updateStatus'
+            ])->whereNumber('companyId')
+                ->middleware('permission:manage companies');
+
+            Route::get('/users', [
+                AdminUserController::class,
+                'index'
+            ]);
+
+            Route::get('/users/{userId}/photo', [
+                AdminUserController::class,
+                'photo'
+            ])->whereNumber('userId');
+
+            Route::patch('/users/{userId}/status', [
+                AdminUserController::class,
+                'updateStatus'
+            ])->whereNumber('userId')
+                ->middleware('permission:manage users');
+
+            Route::get('/posts', [
+                AdminPostController::class,
+                'index'
+            ]);
+
+            Route::patch('/posts/{postId}/status', [
+                AdminPostController::class,
+                'updateStatus'
+            ])->whereNumber('postId')
+                ->middleware('permission:manage posts');
         });
-
-
 });
-

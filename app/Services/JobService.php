@@ -155,6 +155,39 @@ class JobService
         );
     }
 
+    public function getCompanyJob(int $jobId, User $user): ?Job
+    {
+        $company = $user->companies()->firstOrFail();
+
+        return $this->jobRepository->getCompanyJob(
+            $jobId,
+            $company->id,
+            $user
+        );
+    }
+
+    // Count all jobs visible to the company member.
+    public function countCompanyJobs(User $user): int
+    {
+        $company = $user->companies()->firstOrFail();
+
+        return $this->jobRepository->countCompanyJobs(
+            $company->id,
+            $user
+        );
+    }
+
+    // Count published jobs visible to the company member.
+    public function countActiveCompanyJobs(User $user): int
+    {
+        $company = $user->companies()->firstOrFail();
+
+        return $this->jobRepository->countActiveCompanyJobs(
+            $company->id,
+            $user
+        );
+    }
+
     public function updateCompanyJob(
         int $jobId,
         array $data,

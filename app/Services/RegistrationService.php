@@ -24,7 +24,6 @@ class RegistrationService extends Common
         $this->userRepository = $userRepository;
     }
 
-
     /**
      * Store pending WEB registration in Redis.
      * The account is not created until OTP verification succeeds.
@@ -39,6 +38,7 @@ class RegistrationService extends Common
             'name' => $data['name'],
             'email' => $email,
             'password' => Hash::make($data['password']),
+            'account_type' => $data['account_type'] ?? 'job_seeker',
             'otp_hash' => Hash::make($otp),
         ];
 
@@ -51,7 +51,7 @@ class RegistrationService extends Common
         Redis::del("register:web:attempts:{$email}");
         Redis::del("register:web:resend:{$email}");
 
-        event(new \App\Events\UserRegistered($email, $otp));
+        event(new UserRegistered($email, $otp));
     }
 
     /**
@@ -93,8 +93,7 @@ class RegistrationService extends Common
             return null;
         }
 
-        // Prevent duplicate account creation if another registration
-        // claimed the email while this OTP was pending.
+        // Prevent duplicate account creation.
         if (User::where('email', $email)->exists()) {
             Redis::del($key);
             Redis::del($attemptKey);
@@ -102,22 +101,32 @@ class RegistrationService extends Common
             return null;
         }
 
-        // Create the account only after successful OTP verification.
+        // Create the account after successful OTP verification.
         $user = User::create([
             'name' => $data['name'],
             'email' => $email,
             'password' => $data['password'],
         ]);
 
-        // email_verified_at is deliberately set after OTP verification.
+        // Mark the email as verified.
         $user->forceFill([
             'email_verified_at' => now(),
         ])->save();
 
-        // Assign the default role to users registering through the public registration form.
-        $jobSeekerRole = \App\Models\Role::findOrCreate('job_seeker', 'web');
+        // Assign a global role only to job seeker accounts.
+        $accountType = $data['account_type'] ?? 'job_seeker';
 
-        $user->assignRole($jobSeekerRole);
+        if ($accountType === 'job_seeker') {
+            $jobSeekerRole = \App\Models\Role::findOrCreate(
+                'job_seeker',
+                'web'
+            );
+
+            $user->assignRole($jobSeekerRole);
+        }
+
+        // Company accounts will receive their company-scoped
+        // owner role later through CompanyService.
 
         Redis::del($key);
         Redis::del($attemptKey);
@@ -163,11 +172,10 @@ class RegistrationService extends Common
 
         Redis::setex($resendKey, $this->resendCooldown, 1);
 
-        event(new \App\Events\UserRegistered($email, $otp));
+        event(new UserRegistered($email, $otp));
 
         return true;
     }
-
 
     /** Store OTP in Redis */
     public function storeTempUser(array $data, ?UploadedFile $image = null): void
@@ -177,7 +185,12 @@ class RegistrationService extends Common
         }
 
         $data['code'] = $this->generateCode();
-        Redis::setex("register:{$data['email']}", $this->verificationExpiry * 60, json_encode($data));
+
+        Redis::setex(
+            "register:{$data['email']}",
+            $this->verificationExpiry * 60,
+            json_encode($data)
+        );
 
         event(new UserRegistered($data['email'], $data['code']));
     }
@@ -186,11 +199,13 @@ class RegistrationService extends Common
     public function resendCode(string $email): ?string
     {
         $resendKey = "resend_limit:{$email}";
+
         if (Redis::exists($resendKey)) {
             return null;
         }
 
         $stored = Redis::get("register:{$email}");
+
         if (!$stored) {
             return null;
         }
@@ -198,7 +213,12 @@ class RegistrationService extends Common
         $data = json_decode($stored, true);
         $data['code'] = $this->generateCode();
 
-        Redis::setex("register:{$email}", $this->verificationExpiry * 60, json_encode($data));
+        Redis::setex(
+            "register:{$email}",
+            $this->verificationExpiry * 60,
+            json_encode($data)
+        );
+
         Redis::setex($resendKey, $this->resendCooldown, true);
 
         event(new UserRegistered($data['email'], $data['code']));
@@ -207,15 +227,16 @@ class RegistrationService extends Common
     }
 
     /** Verify OTP */
-    /** Verify OTP */
     public function verifyCode(string $email, string $code): ?array
     {
         $stored = Redis::get("register:{$email}");
+
         if (!$stored) {
             return null;
         }
 
         $data = json_decode($stored, true);
+
         if (!$data || !isset($data['code'])) {
             return null;
         }
@@ -224,10 +245,10 @@ class RegistrationService extends Common
             return null;
         }
 
-        // Delete temp OTP
+        // Delete temporary OTP.
         Redis::del("register:{$email}");
 
-        // 1️⃣ Create user
+        // Create user.
         $user = $this->userRepository->create([
             'first_name' => $data['first_name'],
             'middle_name' => $data['middle_name'] ?? null,
@@ -236,7 +257,7 @@ class RegistrationService extends Common
             'password' => $data['password'],
         ]);
 
-        // Handle image
+        // Handle image.
         if (!empty($data['image'])) {
             $this->handleMedia($user, $data['image']);
         }
@@ -251,12 +272,11 @@ class RegistrationService extends Common
     /** Generate 6-digit OTP */
     protected function generateCode(): string
     {
-        return str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        return str_pad(
+            random_int(0, 999999),
+            6,
+            '0',
+            STR_PAD_LEFT
+        );
     }
-
-    /** Send OTP email */
-    // protected function sendVerificationEmail(string $email, string $code): void
-    // {
-    //     Mail::to($email)->send(new \App\Mail\VerificationCodeMail($code));
-    // }
 }

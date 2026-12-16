@@ -145,6 +145,21 @@ class TwoFactorController extends Controller
         $sessionKey = $webVerification ? '2fa:web:user:id' : '2fa:user:id';
         $user = User::find(session($sessionKey));
 
+        if ($user && ! $user->is_active) {
+            session()->forget($sessionKey);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Your account is suspended.',
+                    'code' => 'USER_SUSPENDED',
+                ], 403);
+            }
+
+            return redirect()->route('login')
+                ->withErrors(['email' => 'Your account is suspended.']);
+        }
+
         if (! $user?->two_factor_enabled) {
             session()->forget($sessionKey);
 

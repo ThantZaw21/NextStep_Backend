@@ -48,6 +48,20 @@ class NotificationController extends Controller
         ]);
     }
 
+    public function unreadApplicationCount(Request $request): JsonResponse
+    {
+        $count = $this->notificationService
+            ->getUnreadApplicationCount($request->user()->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Unread application count retrieved successfully.',
+            'data' => [
+                'unread_count' => $count,
+            ],
+        ]);
+    }
+
     /**
      * Mark a specific notification as read.
      */

@@ -192,7 +192,7 @@ class CompanyInvitationService
             }
 
             // 5. Check whether the invitation has expired.
-            if ($invitation->expires_at->isPast()) {
+            if ($this->invitationRepository->isExpired($invitation)) {
                 throw ValidationException::withMessages([
                     'token' => ['This invitation has expired.'],
                 ]);

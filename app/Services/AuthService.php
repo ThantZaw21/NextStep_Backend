@@ -47,6 +47,14 @@ class AuthService
             ], 401);
         }
 
+        if (! $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your account is suspended.',
+                'code' => 'USER_SUSPENDED',
+            ], 403);
+        }
+
         if (! $user->hasVerifiedEmail()) {
             return response()->json([
                 'success' => false,

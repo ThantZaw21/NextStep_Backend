@@ -110,6 +110,15 @@ class JobController extends Controller
         );
     }
 
+    public function getCompanyJob(int $id, Request $request): JsonResponse
+    {
+        $job = $this->jobService->getCompanyJob($id, $request->user());
+
+        abort_if(!$job, 404, 'Job posting not found.');
+
+        return $this->apiResponse($job);
+    }
+
     public function deleteCompanyJob(int $id, Request $request): JsonResponse
     {
         // Delete the posting through the service.

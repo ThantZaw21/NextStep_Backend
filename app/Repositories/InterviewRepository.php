@@ -131,4 +131,16 @@ class InterviewRepository extends BaseRepository
             ->get();
     }
 
+
+    public function countScheduledByApplicationIds($applicationIds): int
+    {
+        return Interview::query()
+            ->whereIn('job_application_id', $applicationIds)
+            ->whereHas('status', function ($query) {
+                $query->where('category', 'interview_status')
+                    ->where('value', 'scheduled');
+            })
+            ->count();
+    }
+
 }

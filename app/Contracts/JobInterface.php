@@ -18,7 +18,11 @@ interface JobInterface extends BaseInterface
         int $companyId,
         User $user
     ): LengthAwarePaginator;
+    public function getCompanyJob(int $jobId, int $companyId, User $user): ?Job;
     // Delete a job only when it belongs to the specified company.
     public function deleteCompanyJob(int $jobId, int $companyId): bool;
     public function updateCompanyJob(int $jobId, int $companyId, array $data): ?Job;
+    public function countCompanyJobs(int $companyId, User $user): int;
+
+    public function countActiveCompanyJobs(int $companyId, User $user): int;
 }

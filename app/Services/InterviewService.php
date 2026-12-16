@@ -374,4 +374,16 @@ class InterviewService
             ->getByApplicationIds($applicationIds);
     }
 
+    // Count scheduled interviews accessible to the company member.
+    public function countScheduledCompanyInterviews(User $user): int
+    {
+        $company = $user->companies()->firstOrFail();
+
+        $applicationIds = $this->applicationRepository
+            ->getCompanyApplicationIds($company->id, $user);
+
+        return $this->interviewRepository
+            ->countScheduledByApplicationIds($applicationIds);
+    }
+
 }

@@ -31,6 +31,9 @@ class UpdateJobRequest extends FormRequest
             'currency' => ['sometimes', 'nullable', 'string', 'size:3'],
             'internship_duration' => ['sometimes', 'nullable', 'string', 'max:255'],
             'student_eligibility' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'learning_objectives' => ['sometimes', 'nullable', 'string'],
+            'responsibilities' => ['sometimes', 'nullable', 'string'],
+            'qualifications' => ['sometimes', 'nullable', 'string'],
             'application_deadline' => ['sometimes', 'nullable', 'date', 'after:today'],
             'action' => ['sometimes', 'required', 'in:draft,published'],
         ];

@@ -184,4 +184,17 @@ class CompanyController extends Controller
         ]);
     }
 
+    public function overview(): JsonResponse
+    {
+        $overview = $this->companyService->getCompanyOverview(
+            request()->user()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Company overview retrieved successfully.',
+            'data' => $overview,
+        ]);
+    }
+
 }
