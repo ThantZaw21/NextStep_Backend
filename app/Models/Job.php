@@ -32,11 +32,13 @@ class Job extends BaseModel
         'responsibilities',
         'qualifications',
         'application_deadline',
+        'scheduled_at',
         'status_id',
     ];
 
     protected $casts = [
         'application_deadline' => 'date',
+        'scheduled_at' => 'datetime',
         'payment_min' => 'decimal:2',
         'payment_max' => 'decimal:2',
     ];

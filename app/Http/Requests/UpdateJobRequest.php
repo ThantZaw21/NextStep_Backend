@@ -35,7 +35,13 @@ class UpdateJobRequest extends FormRequest
             'responsibilities' => ['sometimes', 'nullable', 'string'],
             'qualifications' => ['sometimes', 'nullable', 'string'],
             'application_deadline' => ['sometimes', 'nullable', 'date', 'after:today'],
-            'action' => ['sometimes', 'required', 'in:draft,published'],
+            'scheduled_at' => [
+                'nullable',
+                'required_if:action,scheduled',
+                'date',
+                'after:now',
+            ],
+            'action' => ['sometimes', 'required', 'in:draft,published,scheduled'],
         ];
     }
 }

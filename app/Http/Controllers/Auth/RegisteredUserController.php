@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Hash;
+use App\Services\RecaptchaService;
 
 class RegisteredUserController extends Controller
 {
@@ -71,22 +72,29 @@ class RegisteredUserController extends Controller
                 'string',
                 'in:company,job_seeker',
             ],
+            'recaptcha_token' => ['required', 'string'],
         ])->validate();
 
-        if (
-            $request->filled('recaptcha_token')
-            && !ReCaptcha::verify($request->input('recaptcha_token'), 'register')
-        ) {
+        $isValid = app(RecaptchaService::class)->verify(
+            $validated['recaptcha_token'],
+            'register'
+        );
+
+        if (!$isValid) {
             return response()->json([
                 'success' => false,
-                'message' => 'Security verification failed',
+                'message' => 'Security verification failed. Please try again.',
             ], 422);
         }
 
         $email = strtolower(trim($validated['email']));
 
+        $registrationData = collect($validated)
+            ->except('recaptcha_token')
+            ->all();
+
         $this->registrationService->storeWebPendingRegistration([
-            ...$validated,
+            ...$registrationData,
             'email' => $email,
         ]);
 

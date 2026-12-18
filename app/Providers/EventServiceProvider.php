@@ -6,5 +6,9 @@ use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvi
 
 class EventServiceProvider extends ServiceProvider
 {
-    protected $listen = [];
+    protected $listen = [
+        \App\Events\PasswordResetOtpRequested::class => [
+            \App\Listeners\SendPasswordResetOtpEmail::class,
+        ],
+    ];
 }

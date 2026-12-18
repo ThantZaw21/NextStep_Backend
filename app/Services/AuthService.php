@@ -4,50 +4,34 @@ namespace App\Services;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use App\Contracts\UserInterface;
 use App\Http\Resources\AuthResource;
 
 class AuthService
 {
-    public function __construct(protected UserInterface $users) {}
+    public function __construct(protected UserInterface $users)
+    {
+    }
 
     /**
      * API Login for frontend UI
+     *
+     * reCAPTCHA verification is handled by LoginRequest.
      */
     public function apiLogin(array $credentials, Request $request)
     {
-        // 🔐 Optional reCAPTCHA
-        $recaptchaToken = $credentials['recaptcha_token'] ?? null;
-
-        if ($recaptchaToken) {
-            $recaptcha = Http::asForm()->post(
-                'https://www.google.com/recaptcha/api/siteverify',
-                [
-                    'secret'   => config('services.recaptcha.secret_key'),
-                    'response' => $recaptchaToken,
-                ]
-            )->json();
-
-            if (!($recaptcha['success'] ?? false) || ($recaptcha['score'] ?? 0) < 0.5) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Security verification failed'
-                ], 422);
-            }
-        }
-
-        // 🔑 Validate credentials
+        // Validate credentials
         $user = $this->users->getByEmail($credentials['email']);
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (!$user || !Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid credentials'
             ], 401);
         }
 
-        if (! $user->is_active) {
+        // Check account status
+        if (!$user->is_active) {
             return response()->json([
                 'success' => false,
                 'message' => 'Your account is suspended.',
@@ -55,15 +39,20 @@ class AuthService
             ], 403);
         }
 
-        if (! $user->hasVerifiedEmail()) {
+        // Check email verification
+        if (!$user->hasVerifiedEmail()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Please verify your email address before logging in.',
-                'errors' => ['email' => ['Please verify your email address before logging in.']],
+                'errors' => [
+                    'email' => [
+                        'Please verify your email address before logging in.'
+                    ]
+                ],
             ], 422);
         }
 
-        // 🔒 Optional 2FA
+        // Check two-factor authentication
         if ($user->two_factor_enabled) {
             session(['2fa:user:id' => $user->id]);
 
@@ -74,12 +63,12 @@ class AuthService
             ]);
         }
 
-        // 🎟 Create token
+        // Create API token
         $token = $user->createToken('API Token')->accessToken;
 
         $role = $user->getRoleNames()->first();
 
-        // ✅ RETURN USING AuthResource (same as verify-email)
+        // Return authenticated user resource
         return new AuthResource(
             $user,
             $role,
@@ -91,32 +80,13 @@ class AuthService
     /**
      * API Logout
      */
-    // public function apiLogout(Request $request)
-    // {
-    //     $user = $request->user();
-
-    //     if ($user && $request->user()->token()) {
-    //         // Revoke the current access token
-    //         $request->user()->token()->revoke(); // Or ->delete()
-    //     }
-
-    //     // No need to call Auth::logout() for API tokens
-
-    //     return response()->json([
-    //         'success' => true,
-    //         'message' => 'Logged out successfully'
-    //     ]);
-    // }
-
     public function apiLogout(Request $request)
     {
         $user = $request->user();
 
         if ($user) {
-            // Revoke all tokens for this user (optional: or only revoke current token)
-            $user->tokens()->delete(); // Deletes all tokens
-            // Or only revoke current token if you want:
-            // $request->user()->currentAccessToken()->delete();
+            // Revoke all tokens for this user
+            $user->tokens()->delete();
         }
 
         return response()->json([

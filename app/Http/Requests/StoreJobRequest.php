@@ -35,7 +35,13 @@ class StoreJobRequest extends FormRequest
             'responsibilities' => ['nullable', 'string'],
             'qualifications' => ['nullable', 'string'],
             'application_deadline' => ['nullable', 'date', 'after:today'],
-            'action' => ['required', 'in:draft,published'],
+            'scheduled_at' => [
+                'nullable',
+                'required_if:action,scheduled',
+                'date',
+                'after:now',
+            ],
+            'action' => ['required', 'in:draft,published,scheduled'],
         ];
     }
 }

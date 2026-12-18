@@ -52,6 +52,16 @@ use App\Http\Controllers\Api\IndustryController;
 
 Route::middleware('guest')->prefix('auth')->group(function () {
 
+    Route::post('complete-reset-password', [
+        NewPasswordController::class,
+        'resetPassword'
+    ]);
+
+    Route::post('complete-reset-password', [
+        NewPasswordController::class,
+        'resetPassword'
+    ]);
+
     // Registration
     Route::post('register', [RegisteredUserController::class, 'register']);
     Route::post('frontend/register', [RegisteredUserController::class, 'registerFrontend']);
@@ -76,6 +86,9 @@ Route::middleware('guest')->prefix('auth')->group(function () {
     Route::get('google', [OAuthController::class, 'redirectToGoogle']);
     Route::get('github', [OAuthController::class, 'redirectToGithub']);
 });
+
+Route::post('auth/google/two-factor', [OAuthController::class, 'verifyGoogleTwoFactor'])
+    ->middleware('throttle:6,1');
 
 
 /*
@@ -388,6 +401,11 @@ Route::middleware(['auth:api', 'user.active'])->prefix('v1')->group(function () 
             ApplicationController::class,
             'downloadApplicantResume'
         ])->whereNumber('applicationId');
+
+        Route::get('company/applicants/{applicationId}/certifications/{certificationId}/download', [
+            ApplicationController::class,
+            'downloadApplicantCertification'
+        ])->whereNumber('applicationId')->whereNumber('certificationId');
 
         Route::post('company/applicants/{applicationId}/shortlist', [
             ApplicationController::class,

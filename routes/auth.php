@@ -14,6 +14,9 @@ use App\Http\Controllers\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\WebRegistrationOtpController;
 
+Route::get('auth/google', [OAuthController::class, 'redirectToGoogle'])->name('google');
+Route::get('auth/google/callback', [OAuthController::class, 'handleGoogleCallback'])->name('google.callback');
+
 /*
 |--------------------------------------------------------------------------
 | GUEST ROUTES
@@ -38,9 +41,6 @@ Route::middleware('guest')->group(function () {
     Route::post('reset-password', [NewPasswordController::class, 'storeWeb'])->name('password.store');
 
     // 🔑 Social Login
-    Route::get('auth/google', [OAuthController::class, 'redirectToGoogle'])->name('google');
-    Route::get('auth/google/callback', [OAuthController::class, 'handleGoogleCallback'])->name('google.callback');
-
     Route::get('auth/github', [OAuthController::class, 'redirectToGithub'])->name('github');
     Route::get('auth/github/callback', [OAuthController::class, 'handleGithubCallback'])->name('github.callback');
 

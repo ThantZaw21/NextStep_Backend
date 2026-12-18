@@ -82,10 +82,14 @@ class JobService
             }
         }
 
-        // Get the requested job status.
+        // Scheduled jobs remain drafts until the scheduler publishes them.
+        $statusValue = $data['action'] === 'scheduled'
+            ? 'draft'
+            : $data['action'];
+
         $status = CommonValue::query()
             ->where('category', 'job_status')
-            ->where('value', $data['action'])
+            ->where('value', $statusValue)
             ->where('is_active', true)
             ->first();
 
@@ -95,6 +99,10 @@ class JobService
                     'The selected job status is invalid.',
                 ],
             ]);
+        }
+
+        if ($data['action'] !== 'scheduled') {
+            $data['scheduled_at'] = null;
         }
 
         // Remove the frontend-only action field.
@@ -255,9 +263,13 @@ class JobService
 
         // Update job status when an action is provided.
         if (!empty($data['action'])) {
+            $statusValue = $data['action'] === 'scheduled'
+                ? 'draft'
+                : $data['action'];
+
             $status = CommonValue::query()
                 ->where('category', 'job_status')
-                ->where('value', $data['action'])
+                ->where('value', $statusValue)
                 ->where('is_active', true)
                 ->first();
 
@@ -268,6 +280,10 @@ class JobService
             }
 
             $data['status_id'] = $status->id;
+
+            if ($data['action'] !== 'scheduled') {
+                $data['scheduled_at'] = null;
+            }
         }
 
         unset($data['action']);

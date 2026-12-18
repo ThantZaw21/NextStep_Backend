@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\AdminDashboardAccess;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -20,6 +21,24 @@ class AuthenticationTest extends TestCase
         $response = $this->get('/login');
 
         $response->assertStatus(200);
+    }
+
+    public function test_authenticated_users_can_start_google_oauth_without_a_dashboard_redirect(): void
+    {
+        config([
+            'services.google.client_id' => 'test-google-client',
+            'services.google.client_secret' => 'test-google-secret',
+            'services.google.redirect' => 'http://localhost:8080/auth/google/callback',
+        ]);
+
+        $response = $this->actingAs(User::factory()->create())
+            ->get(route('google'));
+
+        $response->assertRedirect();
+        $this->assertStringContainsString(
+            'accounts.google.com',
+            $response->headers->get('Location')
+        );
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void
@@ -212,6 +231,45 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $response->assertSessionMissing('2fa:web:user:id');
         $this->assertArrayNotHasKey('google2fa_secret', $user->toArray());
+    }
+
+    public function test_google_oauth_two_factor_verification_returns_an_api_token(): void
+    {
+        config(['cache.default' => 'array']);
+
+        $user = User::factory()->create([
+            'two_factor_enabled' => true,
+            'google2fa_secret' => 'test-secret',
+        ]);
+        $challengeToken = str_repeat('a', 64);
+        $cacheKey = 'oauth.google.two-factor.'.hash('sha256', $challengeToken);
+        Cache::put($cacheKey, $user->id, now()->addMinutes(5));
+
+        $google2fa = \Mockery::mock();
+        $google2fa->shouldReceive('verifyKey')->once()->with('test-secret', '123456')->andReturnTrue();
+        $this->app->instance('pragmarx.google2fa', $google2fa);
+
+        $response = $this->postJson('/api/auth/google/two-factor', [
+            'challenge_token' => $challengeToken,
+            'code' => '123456',
+        ]);
+
+        $response->assertOk()
+            ->assertJson(['success' => true])
+            ->assertJsonStructure(['token']);
+        $this->assertNotEmpty($response->json('token'));
+        $this->assertFalse(Cache::has($cacheKey));
+    }
+
+    public function test_google_oauth_two_factor_rejects_an_expired_challenge(): void
+    {
+        config(['cache.default' => 'array']);
+
+        $this->postJson('/api/auth/google/two-factor', [
+            'challenge_token' => str_repeat('a', 64),
+            'code' => '123456',
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'Your verification session expired. Please start Google sign-in again.');
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

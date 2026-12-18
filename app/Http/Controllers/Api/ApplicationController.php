@@ -193,6 +193,38 @@ class ApplicationController extends Controller
         );
     }
 
+    // Download a certification attached to an authorized applicant's profile.
+    public function downloadApplicantCertification(
+        Request $request,
+        int $applicationId,
+        int $certificationId
+    ) {
+        $application = $this->service->getCompanyApplication(
+            $request->user(),
+            $applicationId
+        );
+
+        if (!$application?->user) {
+            abort(404, 'Applicant not found.');
+        }
+
+        $certification = $application->user
+            ->certifications()
+            ->with('media')
+            ->find($certificationId);
+        $media = $certification?->media->first();
+
+        if (!$media || !Storage::disk('private')->exists($media->url)) {
+            abort(404, 'Applicant certification not found.');
+        }
+
+        return Storage::disk('private')->download(
+            $media->url,
+            $media->original_filename ?? basename($media->url),
+            ['Cache-Control' => 'private, no-store, no-cache, must-revalidate']
+        );
+    }
+
     // Retrieve one application belonging to the authenticated user.
     public function applicationDetails(int $applicationId)
     {

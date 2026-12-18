@@ -22,6 +22,8 @@ class JobApplicationResource extends JsonResource
                     'id' => $this->job->id,
                     'title' => $this->job->title,
                     'location' => $this->job->location,
+                    'payment_min' => $this->job->payment_min,
+                    'payment_max' => $this->job->payment_max,
                     'application_deadline' => $this->job->application_deadline,
 
                     // Company information
@@ -43,6 +45,14 @@ class JobApplicationResource extends JsonResource
                     'label' => $this->status->label,
                     'value' => $this->status->value,
                 ];
+            }),
+
+            // Resume submitted with this application.
+            'resume' => $this->whenLoaded('resume', function () {
+                return $this->resume ? [
+                    'id' => $this->resume->id,
+                    'file_name' => basename($this->resume->resume_file),
+                ] : null;
             }),
 
             // Applicant information and professional profile.

@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Redis;
-use App\Events\UserRegistered;
+use App\Events\PasswordResetOtpRequested;
 use App\Models\User;
 
 class PasswordResetService
@@ -31,9 +31,8 @@ class PasswordResetService
             'code' => $otp,
         ];
 
-        Redis::setex("register:{$email}", $ttlSeconds, json_encode($data));
-
-        event(new UserRegistered($data['email'], $data['code']));
+        Redis::setex("password_reset:{$email}", $ttlSeconds, json_encode($data));
+        event(new PasswordResetOtpRequested($data['email'], $data['code']));
 
         return $otp;
     }
@@ -47,14 +46,17 @@ class PasswordResetService
      */
     public function verifyCode(string $email, string $otp): bool
     {
-        $stored = Redis::get("register:{$email}");
+        $stored = Redis::get("password_reset:{$email}");
         if (!$stored) {
             return false;
         }
-
         $data = json_decode($stored, true);
 
-        return $data['code'] === $otp;
+        if (!is_array($data) || !isset($data['code'])) {
+            return false;
+        }
+
+        return hash_equals((string) $data['code'], $otp);
     }
 
     /**
@@ -67,7 +69,7 @@ class PasswordResetService
      */
     public function resendCode(string $email): void
     {
-        $stored = Redis::get("register:{$email}");
+        $stored = Redis::get("password_reset:{$email}");
         if (!$stored) {
             throw new \Exception('Session expired.');
         }
@@ -77,9 +79,8 @@ class PasswordResetService
         $newOtp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $data['code'] = $newOtp;
 
-        Redis::setex("register:{$email}", 180, json_encode($data));
-
-        event(new UserRegistered($data['email'], $data['code']));
+        Redis::setex("password_reset:{$email}", 600, json_encode($data));
+        event(new PasswordResetOtpRequested($data['email'], $data['code']));
     }
 
     /**
@@ -90,7 +91,7 @@ class PasswordResetService
      */
     public function sessionExists(string $email): bool
     {
-        return Redis::exists("register:{$email}");
+        return Redis::exists("password_reset:{$email}");
     }
 
     /**

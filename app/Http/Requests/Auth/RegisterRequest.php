@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Services\RecaptchaService;
+use Illuminate\Contracts\Validation\Validator;
 
 class RegisterRequest extends FormRequest
 {
@@ -19,7 +21,7 @@ class RegisterRequest extends FormRequest
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'password_confirmation' => ['required'],
             'terms' => ['accepted'],
-            'recaptcha_token' => ['nullable', 'string'],
+            'recaptcha_token' => ['required', 'string'],
         ];
     }
 
@@ -32,5 +34,27 @@ class RegisterRequest extends FormRequest
             'password_confirmation.required' => 'The Confirm Password field is required.',
             'terms.accepted' => 'You must agree to the Terms and Conditions.',
         ];
+    }
+
+    protected function withValidator(Validator $validator): void
+    {
+        $validator->after(function ($validator) {
+            // Skip reCAPTCHA verification if other validation fails.
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $isValid = app(RecaptchaService::class)->verify(
+                $this->input('recaptcha_token'),
+                'register'
+            );
+
+            if (!$isValid) {
+                $validator->errors()->add(
+                    'recaptcha_token',
+                    'reCAPTCHA verification failed. Please try again.'
+                );
+            }
+        });
     }
 }

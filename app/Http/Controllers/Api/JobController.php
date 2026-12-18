@@ -24,6 +24,7 @@ class JobController extends Controller
 
     public function create(StoreJobRequest $request): JsonResponse
     {
+        $isScheduled = $request->validated('action') === 'scheduled';
         $job = $this->jobService->createJob(
             $request->validated(),
             $request->user()
@@ -31,7 +32,9 @@ class JobController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Job created successfully.',
+            'message' => $isScheduled
+                ? 'Job scheduled successfully.'
+                : 'Job created successfully.',
             'data' => $job,
         ], 201);
     }
@@ -168,7 +171,9 @@ class JobController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Job updated successfully.',
+            'message' => $job->scheduled_at
+                ? 'Job schedule updated successfully.'
+                : 'Job updated successfully.',
             'data' => $job,
         ]);
     }
