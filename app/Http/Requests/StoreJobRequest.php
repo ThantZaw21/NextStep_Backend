@@ -30,6 +30,7 @@ class StoreJobRequest extends FormRequest
             'payment_period_id' => ['nullable', 'exists:common_values,id'],
             'currency' => ['nullable', 'string', 'size:3'],
             'internship_duration' => ['nullable', 'string', 'max:255'],
+            'internship_payment_status' => ['nullable', 'in:paid,unpaid'],
             'student_eligibility' => ['nullable', 'string', 'max:1000'],
             'learning_objectives' => ['nullable', 'string'],
             'responsibilities' => ['nullable', 'string'],

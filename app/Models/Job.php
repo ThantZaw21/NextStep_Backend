@@ -27,6 +27,7 @@ class Job extends BaseModel
         'payment_period_id',
         'currency',
         'internship_duration',
+        'internship_payment_status',
         'student_eligibility',
         'learning_objectives',
         'responsibilities',

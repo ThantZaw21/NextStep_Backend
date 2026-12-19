@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Http\Requests\ProfileRequest;
 use App\Services\ProfileService;
 use App\Models\User;
+use App\Models\CommonValue;
 class ProfileController extends Controller
 {
     use HasMedia;
@@ -41,6 +42,20 @@ class ProfileController extends Controller
                 'bio' => $profile?->bio,
                 'career_status_id' => $profile?->career_status_id,
             ],
+        ]);
+    }
+
+    public function getCareerStatuses(): JsonResponse
+    {
+        $careerStatuses = CommonValue::query()
+            ->where('category', 'career_status')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get(['id', 'label', 'value']);
+
+        return response()->json([
+            'success' => true,
+            'data' => $careerStatuses,
         ]);
     }
 

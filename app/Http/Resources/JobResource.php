@@ -30,6 +30,7 @@ class JobResource extends JsonResource
                 'jobRequirements',
                 fn () => $this->jobRequirements->pluck('requirement')->values(),
             ),
+            'internship_payment_status' => $this->internship_payment_status,
 
             // Salary information
             'salary' => [

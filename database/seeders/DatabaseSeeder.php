@@ -10,7 +10,9 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(PassportPersonalAccessClientSeeder::class);
         $this->call(JobStatusSeeder::class);
+        $this->call(ApplicationStatusSeeder::class);
         $this->call(JobClassificationSeeder::class);
+        $this->call(CareerStatusSeeder::class);
 
         if (app()->environment(['local', 'testing'])) {
             $this->call(LocalRbacSeeder::class);

@@ -428,6 +428,8 @@ class ApplicationService
         $application->refresh()->load('status');
 
         $transitions = [
+            'submitted' => ['under_review'],
+            'under_review' => ['submitted'],
             'shortlisted' => ['submitted', 'interview'],
             'interview' => ['shortlisted'],
         ];

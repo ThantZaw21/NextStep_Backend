@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ProfileRequest extends FormRequest
 {
@@ -24,7 +25,13 @@ class ProfileRequest extends FormRequest
             'location' => ['nullable', 'string', 'max:255'],
             'headline' => ['nullable', 'string', 'max:255'],
             'bio' => ['nullable', 'string'],
-            'career_status_id' => ['nullable', 'integer'],
+            'career_status_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('common_values', 'id')
+                    ->where('category', 'career_status')
+                    ->where('is_active', true),
+            ],
         ];
     }
 

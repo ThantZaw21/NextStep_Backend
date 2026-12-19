@@ -30,6 +30,7 @@ class UpdateJobRequest extends FormRequest
             'payment_period_id' => ['sometimes', 'nullable', 'exists:common_values,id'],
             'currency' => ['sometimes', 'nullable', 'string', 'size:3'],
             'internship_duration' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'internship_payment_status' => ['sometimes', 'nullable', 'in:paid,unpaid'],
             'student_eligibility' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'learning_objectives' => ['sometimes', 'nullable', 'string'],
             'responsibilities' => ['sometimes', 'nullable', 'string'],

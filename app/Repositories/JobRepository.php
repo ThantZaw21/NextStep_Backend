@@ -42,17 +42,11 @@ class JobRepository extends BaseRepository implements JobInterface
                     ->where('value', 'published');
             })
 
-            // Search by title, description, or company name.
+            // Search by job title only.
             ->when(!empty($filters['search']), function ($query) use ($filters) {
                 $search = $filters['search'];
 
-                $query->where(function ($query) use ($search) {
-                    $query->where('title', 'LIKE', "%{$search}%")
-                        ->orWhere('description', 'LIKE', "%{$search}%")
-                        ->orWhereHas('company', function ($companyQuery) use ($search) {
-                            $companyQuery->where('name', 'LIKE', "%{$search}%");
-                        });
-                });
+                $query->where('title', 'LIKE', "%{$search}%");
             })
 
             // Filter by category.

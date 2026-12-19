@@ -134,6 +134,7 @@ Route::middleware(['auth:api', 'user.active'])->group(function () {
 
     // Basic profile
     Route::get('/v1/profile', [ProfileController::class, 'getProfile']);
+    Route::get('/v1/profile/career-statuses', [ProfileController::class, 'getCareerStatuses']);
     Route::put('/v1/profile', [ProfileController::class, 'updateProfile']);
     Route::post('/v1/profile/photo', [ProfileController::class, 'updateProfilePhoto']);
     Route::get('/v1/profile/photo', [ProfileController::class, 'getProfilePhoto']);

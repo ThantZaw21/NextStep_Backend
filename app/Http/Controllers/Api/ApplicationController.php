@@ -305,7 +305,7 @@ class ApplicationController extends Controller
             'status' => [
                 'required',
                 'string',
-                'in:submitted,interview',
+                'in:submitted,under_review,interview',
             ],
         ]);
 
