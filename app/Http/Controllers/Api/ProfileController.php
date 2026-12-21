@@ -12,13 +12,15 @@ use App\Http\Requests\ProfileRequest;
 use App\Services\ProfileService;
 use App\Models\User;
 use App\Models\CommonValue;
+use App\Services\ProfileCompletionService;
 class ProfileController extends Controller
 {
     use HasMedia;
 
     // Inject ProfileService into this controller.
     public function __construct(
-        protected ProfileService $profileService
+        protected ProfileService $profileService,
+        protected ProfileCompletionService $profileCompletionService
     ) {
     }
     /**
@@ -720,6 +722,19 @@ class ProfileController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Resume deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Get the authenticated user's profile completion status.
+     */
+    public function getProfileCompletion(Request $request): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $this->profileCompletionService->check(
+                $request->user()
+            ),
         ]);
     }
 }

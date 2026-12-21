@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class RecaptchaService
 {
@@ -18,14 +19,29 @@ class RecaptchaService
             );
 
             if (!$response->successful()) {
+                Log::warning('reCAPTCHA verification request failed.', [
+                    'status' => $response->status(),
+                ]);
+
                 return false;
             }
 
             $result = $response->json();
-
-            return ($result['success'] ?? false) === true
+            $isValid = ($result['success'] ?? false) === true
                 && ($result['score'] ?? 0) >= 0.5
                 && ($result['action'] ?? '') === $expectedAction;
+
+            if (!$isValid) {
+                Log::warning('reCAPTCHA token rejected.', [
+                    'success' => $result['success'] ?? false,
+                    'score' => $result['score'] ?? null,
+                    'action' => $result['action'] ?? null,
+                    'expected_action' => $expectedAction,
+                    'error_codes' => $result['error-codes'] ?? [],
+                ]);
+            }
+
+            return $isValid;
         } catch (\Throwable $exception) {
             report($exception);
 

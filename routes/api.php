@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\Admin\AdminPostController;
 use App\Http\Controllers\Api\IndustryController;
 
 
+
 /*
 |--------------------------------------------------------------------------
 | 1. AUTHENTICATION ROUTES
@@ -172,6 +173,11 @@ Route::middleware(['auth:api', 'user.active'])->group(function () {
                 ->whereNumber('applicationId');
             Route::get('/{applicationId}', 'applicationDetails');
         });
+
+    Route::get('/profile/completion', [
+        ProfileController::class,
+        'getProfileCompletion',
+    ]);
 });
 
 
