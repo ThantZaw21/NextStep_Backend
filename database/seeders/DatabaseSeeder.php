@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
         $this->call(ApplicationStatusSeeder::class);
         $this->call(JobClassificationSeeder::class);
         $this->call(CareerStatusSeeder::class);
+        $this->call(InterviewTypeSeeder::class);
+        $this->call(IndustrySeeder::class);
 
         if (app()->environment(['local', 'testing'])) {
             $this->call(LocalRbacSeeder::class);
