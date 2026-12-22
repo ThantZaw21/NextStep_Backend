@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Hash;
 
 class CompanyInvitationService
 {
@@ -50,24 +49,8 @@ class CompanyInvitationService
 
             $email = strtolower(trim($email));
 
-            // 2. Retrieve the company owner role.
-            $ownerRole = Role::query()
-                ->where('name', 'owner')
-                ->where('scope', 'company')
-                ->where('guard_name', 'web')
-                ->firstOrFail();
-
-            // 3. Ensure the authenticated user owns this company.
-            $isOwner = $company->users()
-                ->where('users.id', $inviter->id)
-                ->wherePivot('role_id', $ownerRole->id)
-                ->exists();
-
-            if (!$isOwner) {
-                throw new AuthorizationException(
-                    'Only company owners can invite recruiters.'
-                );
-            }
+            // 2. Ensure the authenticated user owns this company.
+            $this->authorizeCompanyOwner($company, $inviter);
 
             // 4. Prevent inviting someone who is already a company member.
             $alreadyMember = $company->users()
@@ -121,33 +104,91 @@ class CompanyInvitationService
             ];
         });
 
-        // 9. Build the frontend invitation acceptance URL.
-        $acceptUrl = rtrim(config('services.frontend_url'), '/')
-            . '/invitations/accept?token=' . urlencode($result['token']);
-
-        // 10. Send the invitation email after the transaction commits.
+        // 9. Send the invitation email after the transaction commits.
         try {
-            $result['invitation']->load(['company', 'inviter']);
-
-            Mail::to($result['invitation']->email)->send(
-                new CompanyRecruiterInvitationMail(
-                    $result['invitation'],
-                    $acceptUrl
-                )
+            $this->sendInvitationEmail(
+                $result['invitation'],
+                $result['token']
             );
-
         } catch (\Throwable $exception) {
-
-            // 11. Revoke the invitation if email delivery fails.
             $result['invitation']->update([
                 'revoked_at' => now(),
             ]);
-
             throw $exception;
         }
 
-        // 12. Return the created invitation model.
+        // 10. Return the created invitation model.
         return $result['invitation'];
+    }
+
+    /**
+     * Resend a recruiter invitation with a fresh, single-use token.
+     */
+    public function resendInvitation(
+        Company $company,
+        User $inviter,
+        CompanyInvitation $invitation
+    ): CompanyInvitation {
+        $this->authorizeCompanyOwner($company, $inviter);
+        $this->ensureInvitationBelongsToCompany($company, $invitation);
+
+        $result = DB::transaction(function () use ($company, $invitation) {
+            $pendingInvitation = $this->invitationRepository->findPendingById(
+                $company->id,
+                $invitation->id
+            );
+
+            if (!$pendingInvitation) {
+                throw ValidationException::withMessages([
+                    'invitation' => ['This invitation is no longer pending.'],
+                ]);
+            }
+
+            $plainToken = Str::random(64);
+            $pendingInvitation->token_hash = hash('sha256', $plainToken);
+            $pendingInvitation->expires_at = now()->addDays(7);
+            $this->invitationRepository->save($pendingInvitation);
+
+            return [
+                'invitation' => $pendingInvitation,
+                'token' => $plainToken,
+            ];
+        });
+
+        $this->sendInvitationEmail(
+            $result['invitation'],
+            $result['token']
+        );
+
+        return $result['invitation'];
+    }
+
+    /**
+     * Revoke a pending recruiter invitation.
+     */
+    public function cancelInvitation(
+        Company $company,
+        User $inviter,
+        CompanyInvitation $invitation
+    ): void {
+        $this->authorizeCompanyOwner($company, $inviter);
+        $this->ensureInvitationBelongsToCompany($company, $invitation);
+
+        DB::transaction(function () use ($company, $invitation) {
+            $pendingInvitation = $this->invitationRepository->findPendingById(
+                $company->id,
+                $invitation->id
+            );
+
+            if (!$pendingInvitation) {
+                throw ValidationException::withMessages([
+                    'invitation' => ['This invitation is no longer pending.'],
+                ]);
+            }
+
+            $pendingInvitation->revoked_at = now();
+            $this->invitationRepository->save($pendingInvitation);
+        });
     }
 
 
@@ -231,6 +272,49 @@ class CompanyInvitationService
             // 10. Return the accepted invitation.
             return $invitation;
         });
+    }
+
+    private function authorizeCompanyOwner(Company $company, User $user): void
+    {
+        $ownerRoleId = Role::query()
+            ->where('name', 'owner')
+            ->where('scope', 'company')
+            ->where('guard_name', 'web')
+            ->value('id');
+
+        $isOwner = $ownerRoleId && $company->users()
+            ->where('users.id', $user->id)
+            ->wherePivot('role_id', $ownerRoleId)
+            ->exists();
+
+        if (!$isOwner) {
+            throw new AuthorizationException(
+                'Only company owners can manage recruiter invitations.'
+            );
+        }
+    }
+
+    private function ensureInvitationBelongsToCompany(
+        Company $company,
+        CompanyInvitation $invitation
+    ): void {
+        if ((int) $invitation->company_id !== (int) $company->id) {
+            abort(404);
+        }
+    }
+
+    private function sendInvitationEmail(
+        CompanyInvitation $invitation,
+        string $plainToken
+    ): void {
+        $acceptUrl = rtrim(config('services.frontend_url'), '/')
+            . '/invitations/accept?token=' . urlencode($plainToken);
+
+        $invitation->load(['company', 'inviter']);
+
+        Mail::to($invitation->email)->send(
+            new CompanyRecruiterInvitationMail($invitation, $acceptUrl)
+        );
     }
 
 }

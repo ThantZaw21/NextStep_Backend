@@ -76,6 +76,22 @@ class CompanyInvitationRepository extends BaseRepository
     }
 
     /**
+     * Find and lock a pending invitation belonging to a company.
+     */
+    public function findPendingById(
+        int $companyId,
+        int $invitationId
+    ): ?CompanyInvitation {
+        return $this->model->newQuery()
+            ->where('company_id', $companyId)
+            ->whereKey($invitationId)
+            ->whereNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->lockForUpdate()
+            ->first();
+    }
+
+    /**
      * Check expiry using the same database clock as the TIMESTAMP column.
      */
     public function isExpired(CompanyInvitation $invitation): bool

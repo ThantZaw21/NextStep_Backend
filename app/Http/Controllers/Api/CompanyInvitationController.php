@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\InviteCompanyRecruiterRequest;
 use App\Models\Company;
+use App\Models\CompanyInvitation;
 use App\Services\CompanyInvitationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,6 +72,46 @@ class CompanyInvitationController extends Controller
             'success' => true,
             'message' => 'Recruiter invitation sent successfully.',
         ], 201);
+    }
+
+    /**
+     * Resend a pending recruiter invitation.
+     */
+    public function resend(
+        Request $request,
+        Company $company,
+        CompanyInvitation $invitation
+    ): JsonResponse {
+        $this->invitationService->resendInvitation(
+            $company,
+            $request->user(),
+            $invitation
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Recruiter invitation resent successfully.',
+        ]);
+    }
+
+    /**
+     * Cancel a pending recruiter invitation.
+     */
+    public function cancel(
+        Request $request,
+        Company $company,
+        CompanyInvitation $invitation
+    ): JsonResponse {
+        $this->invitationService->cancelInvitation(
+            $company,
+            $request->user(),
+            $invitation
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Recruiter invitation cancelled successfully.',
+        ]);
     }
 
 

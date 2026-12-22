@@ -42,7 +42,9 @@ use App\Http\Controllers\Api\Admin\AdminCompanyController;
 use App\Http\Controllers\Api\Admin\AdminUserController;
 use App\Http\Controllers\Api\Admin\AdminPostController;
 use App\Http\Controllers\Api\IndustryController;
+use App\Http\Controllers\Api\GlobalJobSearchController;
 
+use App\Http\Controllers\Api\ContactController;
 
 
 /*
@@ -118,12 +120,20 @@ Route::prefix('v1/jobs')->controller(JobController::class)->group(function () {
     )->whereNumber('companyId');
 });
 
+Route::post(
+    'v1/global-jobs/search',
+    [GlobalJobSearchController::class, 'search']
+)->middleware('throttle:30,1');
+
 // Public company discovery
 Route::prefix('v1/public/companies')->controller(CompanyController::class)->group(function () {
     Route::get('/', 'publicIndex');
     Route::get('{companyId}', 'publicShow')->whereNumber('companyId');
 });
 
+// Contact Us
+Route::post('v1/contact', [ContactController::class, 'send'])
+    ->middleware('throttle:5,1');
 
 /*
 |--------------------------------------------------------------------------
@@ -347,6 +357,16 @@ Route::middleware(['auth:api', 'user.active'])->prefix('v1')->group(function () 
         Route::post(
             'companies/{company}/invitations',
             [CompanyInvitationController::class, 'invite']
+        )->middleware('verified');
+
+        Route::post(
+            'companies/{company}/invitations/{invitation}/resend',
+            [CompanyInvitationController::class, 'resend']
+        )->middleware('verified');
+
+        Route::delete(
+            'companies/{company}/invitations/{invitation}',
+            [CompanyInvitationController::class, 'cancel']
         )->middleware('verified');
 
         // Shortlisted applicants
