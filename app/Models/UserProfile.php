@@ -18,4 +18,9 @@ class UserProfile extends BaseModel
     {
         return $this->belongsTo(User::class);
     }
+
+    public function careerStatus()
+    {
+        return $this->belongsTo(CommonValue::class, 'career_status_id');
+    }
 }

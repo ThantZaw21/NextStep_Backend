@@ -29,6 +29,17 @@ class CandidateController extends Controller
         parent::__construct($candidateService);
     }
 
+    public function index(): JsonResponse
+    {
+        $this->authorize('viewAny', Candidate::class);
+
+        return $this->apiResponse([
+            'candidateservice' => $this->candidateService->allByRole(
+                current_role() ?? 'guest'
+            ),
+        ]);
+    }
+
     public function photo(int $candidateId)
     {
         $candidate = $this->candidateService->findContactableCandidate($candidateId);
@@ -63,6 +74,29 @@ class CandidateController extends Controller
         return Storage::disk('private')->download(
             $resume->resume_file,
             basename($resume->resume_file)
+        );
+    }
+
+    public function downloadCertification(
+        int $candidateId,
+        int $certificationId
+    ) {
+        $candidate = $this->candidateService->findContactableCandidate($candidateId);
+        $this->authorize('view', $candidate);
+
+        $certification = $candidate->certifications()
+            ->with('media')
+            ->findOrFail($certificationId);
+        $media = $certification->media->first();
+
+        if (!$media || !Storage::disk('private')->exists($media->url)) {
+            abort(404, 'Candidate certificate not found.');
+        }
+
+        return Storage::disk('private')->download(
+            $media->url,
+            $media->original_filename ?? basename($media->url),
+            ['Cache-Control' => 'private, no-store, no-cache, must-revalidate']
         );
     }
 

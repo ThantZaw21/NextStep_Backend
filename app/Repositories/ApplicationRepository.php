@@ -108,7 +108,7 @@ class ApplicationRepository extends BaseRepository
             })
             ->with([
                 'job',
-                'user.userProfile',
+                'user.userProfile.careerStatus',
                 'user.educations',
                 'user.experiences',
                 'user.skills',
@@ -172,7 +172,7 @@ class ApplicationRepository extends BaseRepository
             })
             ->with([
                 'job',
-                'user.userProfile',
+                'user.userProfile.careerStatus',
                 'user.educations',
                 'user.experiences',
                 'user.skills',
@@ -234,7 +234,7 @@ class ApplicationRepository extends BaseRepository
             ->with([
                 'job.company',
                 'job.category',
-                'user.userProfile',
+                'user.userProfile.careerStatus',
                 'user.educations',
                 'user.experiences',
                 'user.skills',

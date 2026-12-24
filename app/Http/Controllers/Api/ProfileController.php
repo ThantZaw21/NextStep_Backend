@@ -653,6 +653,7 @@ class ProfileController extends Controller
             'data' => $resumes->map(function ($resume) {
                 return [
                     'id' => $resume->id,
+                    'name' => $resume->name,
                     'file_name' => basename($resume->resume_file),
                     'created_at' => $resume->created_at,
                     'updated_at' => $resume->updated_at,
@@ -665,11 +666,13 @@ class ProfileController extends Controller
     {
         $validated = $request->validate([
             'resume' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'name' => ['nullable', 'string', 'max:255'],
         ]);
 
         $resume = $this->profileService->uploadResume(
             $request->user(),
-            $validated['resume']
+            $validated['resume'],
+            $validated['name'] ?? null
         );
 
         return response()->json([
@@ -677,6 +680,7 @@ class ProfileController extends Controller
             'message' => 'Resume uploaded successfully.',
             'data' => [
                 'id' => $resume->id,
+                'name' => $resume->name,
                 'file_name' => basename($resume->resume_file),
             ],
         ]);

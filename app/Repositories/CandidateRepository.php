@@ -18,11 +18,12 @@ class CandidateRepository extends BaseRepository
         // $role is part of the shared repository contract.
         $candidates = $this->model->newQuery()
             ->with([
-                'userProfile',
+                'userProfile.careerStatus',
                 'educations',
                 'experiences',
                 'skills',
                 'resumes',
+                'certifications.media',
             ])
             ->role('job_seeker')
             ->where('is_active', true)
@@ -35,8 +36,23 @@ class CandidateRepository extends BaseRepository
                 'resumes',
                 $candidate->resumes->map(fn ($resume) => [
                     'id' => $resume->id,
+                    'name' => $resume->name,
                     'file_name' => basename($resume->resume_file),
                 ])
+            );
+            $candidate->setRelation(
+                'certifications',
+                $candidate->certifications->map(function ($certification) {
+                    $media = $certification->media->first();
+
+                    return [
+                        'id' => $certification->id,
+                        'title' => $certification->title,
+                        'file_name' => $media?->original_filename
+                            ?? ($media?->url ? basename($media->url) : null),
+                        'has_file' => $media !== null,
+                    ];
+                })
             );
 
             return $candidate;

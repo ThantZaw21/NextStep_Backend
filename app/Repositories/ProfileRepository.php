@@ -272,10 +272,11 @@ class ProfileRepository extends BaseRepository
         return $user->resumes()->find($resumeId);
     }
 
-    public function createResume(User $user, string $filePath): Resume
+    public function createResume(User $user, string $filePath, ?string $name = null): Resume
     {
         return $user->resumes()->create([
             'resume_file' => $filePath,
+            'name' => $name,
         ]);
     }
 

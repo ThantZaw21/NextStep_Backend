@@ -526,6 +526,11 @@ Route::middleware(['auth:api', 'user.active'])->prefix('v1')->group(function () 
             [CandidateController::class, 'downloadResume']
         )->whereNumber('candidateId')->whereNumber('resumeId');
 
+        Route::get(
+            'company/candidates/{candidateId}/certifications/{certificationId}/download',
+            [CandidateController::class, 'downloadCertification']
+        )->whereNumber('candidateId')->whereNumber('certificationId');
+
         Route::post('company/candidates/{candidateId}/contact', [
             CandidateController::class,
             'contact'

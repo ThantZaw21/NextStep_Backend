@@ -305,7 +305,7 @@ class ProfileService
     }
 
     // Upload and save a new resume without replacing existing resumes.
-    public function uploadResume(User $user, UploadedFile $file): Resume
+    public function uploadResume(User $user, UploadedFile $file, ?string $name = null): Resume
     {
         // Store the uploaded PDF privately.
         $newPath = $file->store('resumes', 'private');
@@ -314,7 +314,8 @@ class ProfileService
             // Create a new database record for this resume.
             return $this->profileRepository->createResume(
                 $user,
-                $newPath
+                $newPath,
+                $name
             );
         } catch (Throwable $exception) {
             // Remove the uploaded file if database saving fails.

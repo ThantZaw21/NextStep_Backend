@@ -9,6 +9,7 @@ class Resume extends BaseModel
     protected $fillable = [
         'user_id',
         'resume_file',
+        'name',
     ];
 
     // A resume belongs to one user.

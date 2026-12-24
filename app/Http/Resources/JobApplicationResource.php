@@ -51,6 +51,7 @@ class JobApplicationResource extends JsonResource
             'resume' => $this->whenLoaded('resume', function () {
                 return $this->resume ? [
                     'id' => $this->resume->id,
+                    'name' => $this->resume->name,
                     'file_name' => basename($this->resume->resume_file),
                 ] : null;
             }),
@@ -72,6 +73,11 @@ class JobApplicationResource extends JsonResource
                         'headline' => $user->userProfile->headline,
                         'bio' => $user->userProfile->bio,
                         'career_status_id' => $user->userProfile->career_status_id,
+                        'career_status' => $user->userProfile->careerStatus ? [
+                            'id' => $user->userProfile->careerStatus->id,
+                            'label' => $user->userProfile->careerStatus->label,
+                            'value' => $user->userProfile->careerStatus->value,
+                        ] : null,
                     ] : null,
 
                     // Education history
@@ -113,6 +119,7 @@ class JobApplicationResource extends JsonResource
                     // Uploaded resumes
                     'resumes' => $user->resumes->map(fn($resume) => [
                         'id' => $resume->id,
+                        'name' => $resume->name,
                         'file_name' => basename($resume->resume_file),
                     ]),
                 ];
