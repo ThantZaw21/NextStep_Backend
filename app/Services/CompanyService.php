@@ -11,9 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use App\Services\JobService;
-use App\Services\ApplicationService;
-use App\Services\InterviewService;
+
 class CompanyService extends Common
 {
     protected $company;
@@ -22,23 +20,57 @@ class CompanyService extends Common
         CompanyInterface $company,
         protected JobService $jobService,
         protected ApplicationService $applicationService,
-        protected InterviewService $interviewService
+        protected InterviewService $interviewService,
+        protected ActivityLogService $activityLogService
     ) {
         parent::__construct($company);
 
         $this->company = $company;
     }
 
+    /**
+     * Record a company-related activity.
+     */
+    private function logCompanyActivity(
+        int $companyId,
+        User $actor,
+        string $action,
+        string $description,
+        Model $subject,
+        array $properties = []
+    ): void {
+        $this->activityLogService->log([
+            'company_id' => $companyId,
+            'user_id' => $actor->id,
+            'action' => $action,
+            'module' => 'company',
+            'description' => $description,
+            'subject_type' => $subject::class,
+            'subject_id' => $subject->getKey(),
+            'properties' => $properties,
+        ]);
+    }
+
     public function registerCompany(array $data, User $user): Model
     {
         return DB::transaction(function () use ($data, $user) {
 
-            // 1. Extract address fields
+            // 1. Extract address fields.
             $countryId = $data['country_id'] ?? null;
             $countryName = trim($data['country_name'] ?? '');
+
             if ($countryName !== '') {
-                $country = Country::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($countryName)])->first();
-                $countryId = ($country ?? Country::firstOrCreate(['name' => $countryName]))->id;
+                $country = Country::query()
+                    ->whereRaw('LOWER(name) = ?', [
+                        mb_strtolower($countryName),
+                    ])
+                    ->first();
+
+                $countryId = (
+                    $country ?? Country::firstOrCreate([
+                        'name' => $countryName,
+                    ])
+                )->id;
             }
 
             $addressData = [
@@ -51,12 +83,18 @@ class CompanyService extends Common
                 'postal_code' => $data['postal_code'] ?? null,
             ];
 
-            foreach (['state_name', 'district_name', 'township_name', 'ward_name'] as $field) {
+            foreach ([
+                'state_name',
+                'district_name',
+                'township_name',
+                'ward_name',
+            ] as $field) {
                 if (!empty($data[$field])) {
                     $addressData[$field] = $data[$field];
                 }
             }
-            // 2. Remove address fields from company data
+
+            // 2. Remove address fields from company data.
             $companyData = collect($data)->except([
                 'country_id',
                 'country_name',
@@ -72,7 +110,7 @@ class CompanyService extends Common
                 'postal_code',
             ])->toArray();
 
-            // 3. Create address only when address information is provided
+            // 3. Create address only when address information is provided.
             $hasAddress = collect($addressData)->contains(
                 fn($value) => !is_null($value) && $value !== ''
             );
@@ -82,22 +120,22 @@ class CompanyService extends Common
                 $companyData['address_id'] = $address->id;
             }
 
-            // 5. Create company
+            // 4. Create company.
             $company = $this->company->create($companyData);
 
-            // 6. Find company Owner role
+            // 5. Find company Owner role.
             $ownerRole = Role::query()
                 ->where('name', 'owner')
                 ->where('scope', 'company')
                 ->where('guard_name', 'web')
                 ->firstOrFail();
 
-            // 7. Assign registering user as Company Owner
+            // 6. Assign registering user as Company Owner.
             $company->users()->attach($user->id, [
                 'role_id' => $ownerRole->id,
             ]);
 
-            return $company->load([
+            $company->load([
                 'address.country',
                 'address.state',
                 'address.district',
@@ -105,9 +143,22 @@ class CompanyService extends Common
                 'address.ward',
                 'users',
             ]);
+
+            // 7. Record company registration.
+            $this->logCompanyActivity(
+                $company->id,
+                $user,
+                'registered',
+                "{$user->name} registered {$company->name} as a company.",
+                $company,
+                [
+                    'company_name' => $company->name,
+                ]
+            );
+
+            return $company;
         });
     }
-
 
     public function getUserCompanies(User $user)
     {
@@ -128,7 +179,6 @@ class CompanyService extends Common
 
     public function getCompanyRecruiters(int $companyId, User $user)
     {
-        // Ensure the authenticated user belongs to this company.
         $company = $user->companies()
             ->where('companies.id', $companyId)
             ->exists();
@@ -163,11 +213,33 @@ class CompanyService extends Common
     ): bool {
         $this->authorizeCompanyOwner($companyId, $user);
 
-        return $this->company->removeCompanyRecruiter(
+        // Retrieve recruiter details before removing membership.
+        $recruiter = $this->company->getCompanyRecruiter(
+            $companyId,
+            $recruiterId
+        );
+
+        $removed = $this->company->removeCompanyRecruiter(
             $companyId,
             $recruiterId,
             $user
         );
+
+        if ($removed) {
+            $this->logCompanyActivity(
+                $companyId,
+                $user,
+                'recruiter_removed',
+                "{$user->name} removed {$recruiter->name} from the company.",
+                $recruiter,
+                [
+                    'recruiter_id' => $recruiter->id,
+                    'recruiter_name' => $recruiter->name,
+                ]
+            );
+        }
+
+        return $removed;
     }
 
     public function updateCompany(
@@ -177,11 +249,24 @@ class CompanyService extends Common
     ): Model {
         $this->authorizeCompanyOwner($companyId, $user);
 
-        return $this->company->updateCompany(
+        $company = $this->company->updateCompany(
             $companyId,
             $user,
             $data
         );
+
+        $this->logCompanyActivity(
+            $companyId,
+            $user,
+            'profile_updated',
+            "{$user->name} updated the company profile.",
+            $company,
+            [
+                'updated_fields' => array_keys($data),
+            ]
+        );
+
+        return $company;
     }
 
     public function uploadCompanyLogo(
@@ -227,6 +312,17 @@ class CompanyService extends Common
                 Storage::disk('public')->delete($oldLogo->file_path);
             }
 
+            $this->logCompanyActivity(
+                $companyId,
+                $user,
+                'logo_updated',
+                "{$user->name} updated the company logo.",
+                $company,
+                [
+                    'logo_file' => $fileName,
+                ]
+            );
+
             return $logo;
         } catch (\Throwable $exception) {
             Storage::disk('public')->delete($filePath);
@@ -235,8 +331,10 @@ class CompanyService extends Common
         }
     }
 
-    private function authorizeCompanyOwner(int $companyId, User $user): void
-    {
+    private function authorizeCompanyOwner(
+        int $companyId,
+        User $user
+    ): void {
         $ownerRoleId = Role::query()
             ->where('name', 'owner')
             ->where('scope', 'company')

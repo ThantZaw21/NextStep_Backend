@@ -45,7 +45,7 @@ use App\Http\Controllers\Api\IndustryController;
 use App\Http\Controllers\Api\GlobalJobSearchController;
 
 use App\Http\Controllers\Api\ContactController;
-
+use App\Http\Controllers\Api\Company\ActivityLogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -368,6 +368,11 @@ Route::middleware(['auth:api', 'user.active'])->prefix('v1')->group(function () 
             'companies/{company}/invitations/{invitation}',
             [CompanyInvitationController::class, 'cancel']
         )->middleware('verified');
+
+        Route::get(
+            '/companies/{companyId}/activities',
+            [ActivityLogController::class, 'history']
+        );
 
         // Shortlisted applicants
         Route::get(

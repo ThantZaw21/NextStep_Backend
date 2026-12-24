@@ -20,15 +20,45 @@ class ApplicationService
     protected ApplicationRepository $applicationRepository;
     protected NotificationService $notificationService;
     protected InterviewRepository $interviewRepository;
+    protected ActivityLogService $activityLogService;
 
     public function __construct(
         ApplicationRepository $applicationRepository,
         NotificationService $notificationService,
-        InterviewRepository $interviewRepository
+        InterviewRepository $interviewRepository,
+        ActivityLogService $activityLogService
     ) {
         $this->applicationRepository = $applicationRepository;
         $this->notificationService = $notificationService;
         $this->interviewRepository = $interviewRepository;
+        $this->activityLogService = $activityLogService;
+    }
+
+    /**
+     * Record an application-related activity.
+     */
+    private function logApplicationActivity(
+        JobApplication $application,
+        User $actor,
+        string $action,
+        string $description
+    ): void {
+        $application->loadMissing(['job', 'user']);
+
+        $this->activityLogService->log([
+            'company_id' => $application->job->company_id,
+            'user_id' => $actor->id,
+            'action' => $action,
+            'module' => 'applicants',
+            'description' => $description,
+            'subject_type' => $application::class,
+            'subject_id' => $application->id,
+            'properties' => [
+                'application_reference' => $application->application_reference,
+                'applicant_name' => $application->user->name,
+                'job_title' => $application->job->title,
+            ],
+        ]);
     }
 
     // Submit an application for an internal job.
@@ -101,7 +131,6 @@ class ApplicationService
             ]);
         }
 
-
         return DB::transaction(function () use ($user, $job, $data, $resumeId, $submittedStatus) {
             $application = $this->applicationRepository->createApplication([
                 'application_reference' => 'APP-' . strtoupper(Str::random(12)),
@@ -113,11 +142,17 @@ class ApplicationService
                 'applied_at' => now(),
             ]);
 
+            $this->logApplicationActivity(
+                $application,
+                $user,
+                'applied',
+                "{$user->name} applied for {$job->title}."
+            );
+
             $this->notificationService->notifyCompanyNewApplication($application);
 
             return $application;
         });
-
     }
 
     // Retrieve all applications submitted by the user.
@@ -211,7 +246,7 @@ class ApplicationService
                 return null;
             }
 
-            $application->load(['status', 'offer']);
+            $application->load(['status', 'offer', 'job', 'user']);
 
             if ($application->status?->value !== 'offered') {
                 throw ValidationException::withMessages([
@@ -252,6 +287,15 @@ class ApplicationService
                     : 'Candidate declined the offer.'
                 );
 
+            $this->logApplicationActivity(
+                $updatedApplication,
+                $user,
+                $response === 'accepted' ? 'offer_accepted' : 'offer_declined',
+                $response === 'accepted'
+                ? "{$user->name} accepted the job offer for {$application->job->title}."
+                : "{$user->name} declined the job offer for {$application->job->title}."
+            );
+
             $cancelledStatus = CommonValue::where('category', 'interview_status')
                 ->where('value', 'cancelled')
                 ->where('is_active', true)
@@ -278,11 +322,7 @@ class ApplicationService
         int $applicationId
     ): ?JobApplication {
 
-        // Verify company membership and assigned-job access.
-        $application = $this->getCompanyApplication(
-            $user,
-            $applicationId
-        );
+        $application = $this->getCompanyApplication($user, $applicationId);
 
         if (!$application) {
             return null;
@@ -313,15 +353,23 @@ class ApplicationService
         }
 
         $updatedApplication = DB::transaction(function () use ($application, $shortlistedStatus, $user) {
-            return $this->applicationRepository->updateStatusWithHistory(
+            $updated = $this->applicationRepository->updateStatusWithHistory(
                 $application,
                 $shortlistedStatus->id,
                 $user,
                 'Applicant shortlisted by recruiter.'
             );
+
+            $this->logApplicationActivity(
+                $updated,
+                $user,
+                'shortlisted',
+                "Shortlisted {$updated->user->name} for {$updated->job->title}."
+            );
+
+            return $updated;
         });
 
-        // Send email and notification after the status update.
         Mail::to($updatedApplication->user->email)
             ->queue(new ApplicantShortlistedMail($updatedApplication));
 
@@ -338,11 +386,7 @@ class ApplicationService
         int $applicationId
     ): ?JobApplication {
 
-        // Verify company membership and assigned-job access.
-        $application = $this->getCompanyApplication(
-            $user,
-            $applicationId
-        );
+        $application = $this->getCompanyApplication($user, $applicationId);
 
         if (!$application) {
             return null;
@@ -380,6 +424,13 @@ class ApplicationService
                 $rejectedStatus->id,
                 $user,
                 'Applicant rejected by recruiter.'
+            );
+
+            $this->logApplicationActivity(
+                $updated,
+                $user,
+                'rejected',
+                "Rejected {$updated->user->name} for {$updated->job->title}."
             );
 
             $cancelledStatus = CommonValue::where('category', 'interview_status')
@@ -461,14 +512,23 @@ class ApplicationService
             );
         }
 
-        return DB::transaction(
-            fn() => $this->applicationRepository->updateStatusWithHistory(
+        return DB::transaction(function () use ($application, $newStatus, $user, $newValue) {
+            $updated = $this->applicationRepository->updateStatusWithHistory(
                 $application,
                 $newStatus->id,
                 $user,
                 "Application status changed to {$newValue}."
-            )
-        );
+            );
+
+            $this->logApplicationActivity(
+                $updated,
+                $user,
+                'status_updated',
+                "Changed {$updated->user->name}'s application status to {$newValue}."
+            );
+
+            return $updated;
+        });
     }
 
     // Send a formal job offer to an applicant.
@@ -478,12 +538,8 @@ class ApplicationService
         array $offerData
     ): ?JobApplication {
 
-        $application = $this->getCompanyApplication(
-            $user,
-            $applicationId
-        );
+        $application = $this->getCompanyApplication($user, $applicationId);
 
-        // Ensure the application exists and is accessible.
         if (!$application) {
             return null;
         }
@@ -521,12 +577,21 @@ class ApplicationService
                 $offerData
             );
 
-            return $this->applicationRepository->updateStatusWithHistory(
+            $updated = $this->applicationRepository->updateStatusWithHistory(
                 $application,
                 $offeredStatus->id,
                 $user,
                 'Formal job offer sent.'
             );
+
+            $this->logApplicationActivity(
+                $updated,
+                $user,
+                'offered',
+                "Sent a job offer to {$updated->user->name} for {$updated->job->title}."
+            );
+
+            return $updated;
         });
 
         $updatedApplication->load([

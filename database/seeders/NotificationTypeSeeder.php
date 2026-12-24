@@ -16,6 +16,12 @@ class NotificationTypeSeeder extends Seeder
                 'value' => 'candidate_contact',
                 'sort_order' => 1,
             ],
+            [
+                'category' => 'notification_type',
+                'label' => 'Company Recruiter Invitation',
+                'value' => 'company_recruiter_invitation',
+                'sort_order' => 5,
+            ],
         ];
 
         foreach ($types as $type) {

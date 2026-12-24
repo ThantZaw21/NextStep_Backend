@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -45,6 +46,28 @@ class ProfileTest extends TestCase
         $this->assertSame('Test User', $user->name);
         $this->assertSame('test@example.com', $user->email);
         $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_api_profile_update_invalidates_cached_candidate_profiles(): void
+    {
+        $user = User::factory()->create();
+        $candidateCache = Cache::tags('model:App_Models_Candidate');
+        $candidateCache->put(
+            'candidate:role:company_page_1',
+            ['stale candidate profile'],
+            60
+        );
+
+        $this->actingAs($user, 'api')
+            ->putJson('/api/v1/profile', [
+                'name' => 'Updated Candidate',
+                'headline' => 'Updated headline',
+            ])
+            ->assertOk();
+
+        $this->assertFalse(
+            $candidateCache->has('candidate:role:company_page_1')
+        );
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void

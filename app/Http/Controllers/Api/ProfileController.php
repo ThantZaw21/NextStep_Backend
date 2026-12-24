@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Http\Requests\ProfileRequest;
 use App\Services\ProfileService;
 use App\Models\User;
+use App\Models\Candidate;
 use App\Models\CommonValue;
 use App\Services\ProfileCompletionService;
 class ProfileController extends Controller
@@ -282,6 +283,8 @@ class ProfileController extends Controller
                 'career_status_id' => $validated['career_status_id'] ?? null,
             ]
         );
+
+        $this->forgetCache(Candidate::class);
 
         return response()->json([
             'success' => true,

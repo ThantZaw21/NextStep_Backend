@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\CommonValue;
+use App\Models\CompanyInvitation;
 use App\Models\Interview;
 use App\Models\JobApplication;
 use App\Repositories\NotificationRepository;
@@ -31,6 +32,30 @@ class NotificationService
             'related_record_id' => null,
             'title' => 'New career opportunity',
             'message' => "{$companyName} has contacted you regarding a potential career opportunity. Please check your email for more details.",
+            'is_read' => false,
+        ]);
+    }
+
+    public function notifyRecruiterInvitation(
+        User $recipient,
+        CompanyInvitation $invitation,
+        User $inviter
+    ): void {
+        $invitation->loadMissing('company');
+
+        $companyName = $invitation->company?->name ?? 'the company';
+
+        $this->notificationRepository->create([
+            'user_id' => $recipient->id,
+            'notification_type_id' => $this->notificationTypeId(
+                'company_recruiter_invitation',
+                'Company Recruiter Invitation',
+                5
+            ),
+            'related_table' => 'company_invitations',
+            'related_record_id' => $invitation->id,
+            'title' => 'Recruiter team invitation',
+            'message' => "You were invited to join {$companyName} by {$inviter->name} ({$inviter->email}). The invitation was sent to {$invitation->email}; check that inbox for the acceptance link.",
             'is_read' => false,
         ]);
     }

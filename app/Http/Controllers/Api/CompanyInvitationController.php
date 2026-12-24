@@ -70,7 +70,7 @@ class CompanyInvitationController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Recruiter invitation sent successfully.',
+            'message' => 'Recruiter invitation email queued for delivery.',
         ], 201);
     }
 
@@ -90,7 +90,7 @@ class CompanyInvitationController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Recruiter invitation resent successfully.',
+            'message' => 'Recruiter invitation email queued for delivery.',
         ]);
     }
 

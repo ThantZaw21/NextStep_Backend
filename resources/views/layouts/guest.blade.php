@@ -56,9 +56,63 @@
             <p class="mt-8 text-center text-xs text-slate-400">Protected access - {{ config('app.name', 'Workspace') }}</p>
         </section>
     </main>
+    <div id="security-verification-toast"
+        class="fixed right-6 top-6 z-[100] hidden w-[calc(100%-3rem)] max-w-[390px] translate-y-2 flex items-center gap-3.5 rounded-2xl border border-white/10 bg-[#18181B] p-3.5 pr-4 text-white opacity-0 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.4)] transition-all duration-200"
+        role="alert" aria-live="assertive" aria-atomic="true" aria-hidden="true">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-500/15 text-red-400">
+            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 8v4"></path>
+                <path d="M12 16h.01"></path>
+            </svg>
+        </div>
+        <div class="min-w-0 flex-1 py-0.5">
+            <p class="text-sm font-semibold tracking-tight">Security verification unavailable</p>
+            <p id="security-verification-toast-message" class="mt-0.5 text-[13px] leading-5 text-zinc-400"></p>
+        </div>
+        <button type="button" id="security-verification-toast-close"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-white/10 hover:text-white"
+            aria-label="Dismiss notification">
+            <svg viewBox="0 0 24 24" class="h-[17px] w-[17px]" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" aria-hidden="true">
+                <path d="m18 6-12 12"></path>
+                <path d="m6 6 12 12"></path>
+            </svg>
+        </button>
+    </div>
     @if (config('services.recaptcha.site_key'))
         <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}"></script>
         <script>
+            const securityToast = document.getElementById('security-verification-toast');
+            const securityToastMessage = document.getElementById('security-verification-toast-message');
+            const securityToastClose = document.getElementById('security-verification-toast-close');
+            let securityToastTimer;
+            let securityToastHideTimer;
+
+            function hideSecurityToast() {
+                window.clearTimeout(securityToastTimer);
+                securityToast.classList.add('opacity-0', 'translate-y-2');
+                securityToastHideTimer = window.setTimeout(function () {
+                    securityToast.classList.add('hidden');
+                    securityToast.setAttribute('aria-hidden', 'true');
+                }, 200);
+            }
+
+            function showSecurityToast(message) {
+                window.clearTimeout(securityToastTimer);
+                window.clearTimeout(securityToastHideTimer);
+                securityToastMessage.textContent = message;
+                securityToast.classList.remove('hidden');
+                securityToast.setAttribute('aria-hidden', 'false');
+                window.requestAnimationFrame(function () {
+                    securityToast.classList.remove('opacity-0', 'translate-y-2');
+                });
+                securityToastTimer = window.setTimeout(hideSecurityToast, 5000);
+            }
+
+            securityToastClose.addEventListener('click', hideSecurityToast);
+
             document.addEventListener('submit', async function (event) {
                 const form = event.target.closest('form[data-recaptcha-action]');
                 if (!form) return;
@@ -82,7 +136,7 @@
                         button.disabled = false;
                         button.removeAttribute('aria-busy');
                     }
-                    alert('Security verification could not start. Please try again.');
+                    showSecurityToast('Security verification could not start. Please try again.');
                 }
             }, true);
         </script>

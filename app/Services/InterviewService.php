@@ -18,17 +18,55 @@ class InterviewService
     protected ApplicationRepository $applicationRepository;
     protected ApplicationService $applicationService;
     protected NotificationService $notificationService;
+    protected ActivityLogService $activityLogService;
 
     public function __construct(
         InterviewRepository $interviewRepository,
         ApplicationRepository $applicationRepository,
         ApplicationService $applicationService,
-        NotificationService $notificationService
+        NotificationService $notificationService,
+        ActivityLogService $activityLogService
     ) {
         $this->interviewRepository = $interviewRepository;
         $this->applicationRepository = $applicationRepository;
         $this->applicationService = $applicationService;
         $this->notificationService = $notificationService;
+        $this->activityLogService = $activityLogService;
+    }
+
+    /**
+     * Record an interview-related activity.
+     */
+    private function logInterviewActivity(
+        $application,
+        $interview,
+        User $actor,
+        string $action,
+        string $description
+    ): void {
+        $application->loadMissing(['job', 'user']);
+
+        $interview->loadMissing([
+            'interviewType',
+            'status',
+        ]);
+
+        $this->activityLogService->log([
+            'company_id' => $application->job->company_id,
+            'user_id' => $actor->id,
+            'action' => $action,
+            'module' => 'interviews',
+            'description' => $description,
+            'subject_type' => $interview::class,
+            'subject_id' => $interview->id,
+            'properties' => [
+                'application_reference' => $application->application_reference,
+                'applicant_name' => $application->user->name,
+                'job_title' => $application->job->title,
+                'interview_type' => $interview->interviewType?->label,
+                'scheduled_at' => $interview->scheduled_at,
+            ],
+        ]);
     }
 
     /**
@@ -93,12 +131,22 @@ class InterviewService
                 ]);
             }
 
-            return $interview->load([
+            $interview->load([
                 'scheduler',
                 'interviewer',
                 'interviewType',
                 'status',
             ]);
+
+            $this->logInterviewActivity(
+                $application,
+                $interview,
+                $user,
+                'scheduled',
+                "Scheduled an interview with {$application->user->name} for {$application->job->title}."
+            );
+
+            return $interview;
         });
 
         $this->notifyCandidate($application, $interview, 'scheduled');
@@ -172,11 +220,21 @@ class InterviewService
             }
         }
 
-        $updatedInterview = DB::transaction(function () use ($interview, $data) {
-            return $this->interviewRepository->updateInterview(
+        $updatedInterview = DB::transaction(function () use ($interview, $application, $data, $user) {
+            $updated = $this->interviewRepository->updateInterview(
                 $interview,
                 $data
             );
+
+            $this->logInterviewActivity(
+                $application,
+                $updated,
+                $user,
+                'rescheduled',
+                "Rescheduled the interview with {$application->user->name} for {$application->job->title}."
+            );
+
+            return $updated;
         });
 
         $this->notifyCandidate(
@@ -245,7 +303,7 @@ class InterviewService
 
         // Update the interview and application in one transaction.
         [$cancelledInterview, $updatedApplication] = DB::transaction(
-            function () use ($interview, $applicationId, $user, $cancelledStatus, $shortlistedStatus) {
+            function () use ($interview, $application, $applicationId, $user, $cancelledStatus, $shortlistedStatus) {
                 // 1. Lock and retrieve the latest application.
                 $lockedApplication = JobApplication::query()
                     ->lockForUpdate()
@@ -274,7 +332,6 @@ class InterviewService
                     $currentStatus?->category === 'application_status'
                     && $currentStatus->value === 'interview'
                 ) {
-
                     $updatedApplication = $this->applicationRepository
                         ->updateStatusWithHistory(
                             $lockedApplication,
@@ -286,6 +343,15 @@ class InterviewService
                     $updatedApplication = $lockedApplication;
                 }
 
+                // 4. Record the cancellation.
+                $this->logInterviewActivity(
+                    $application,
+                    $updatedInterview,
+                    $user,
+                    'cancelled',
+                    "Cancelled the interview with {$application->user->name} for {$application->job->title}."
+                );
+
                 return [
                     $updatedInterview,
                     $updatedApplication,
@@ -293,11 +359,11 @@ class InterviewService
             }
         );
 
-        // 4. Reload application relationships for notifications.
+        // 5. Reload application relationships for notifications.
         $application = $this->applicationService
             ->getCompanyApplication($user, $applicationId);
 
-        // 5. Notify candidate after the transaction commits.
+        // 6. Notify candidate after the transaction commits.
         $this->notifyCandidate(
             $application,
             $cancelledInterview,
@@ -362,7 +428,6 @@ class InterviewService
     /**
      * Retrieve all interviews belonging to the authenticated company.
      */
-
     public function getCompanyInterviews(User $user)
     {
         $company = $user->companies()->firstOrFail();
@@ -385,5 +450,4 @@ class InterviewService
         return $this->interviewRepository
             ->countScheduledByApplicationIds($applicationIds);
     }
-
 }
